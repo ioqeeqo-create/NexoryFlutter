@@ -559,8 +559,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('smooth', 'Плавный'),
       ('wavy', 'Волнистый'),
       ('shimmer', 'Переливы'),
-      ('wave', 'Стандарт'),
-    ].take(7).toList();
+    ];
 
     return [
       _sectionLabel('ОБЛОЖКА В ПЛЕЕРЕ', muted),

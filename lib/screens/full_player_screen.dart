@@ -517,6 +517,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
       ),
     ),
     ),
+    ),
     );
   }
 
