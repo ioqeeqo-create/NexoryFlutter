@@ -1,0 +1,90 @@
+name: Build Nexory Flutter (iOS IPA & Android APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: nexory-flutter-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build_ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.1'
+          channel: 'stable'
+      - name: Generate iOS platform & configure Info.plist
+        run: |
+          flutter create . --platforms=ios --org com.nexory --project-name nexory
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Nexory" ios/Runner/Info.plist || true
+      - name: Analyze & Build unsigned IPA
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter build ios --release --no-codesign
+          mkdir -p build/Payload
+          cp -R build/ios/iphoneos/Runner.app build/Payload/Runner.app
+          cd build && zip -r -q Nexory.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nexory-Flutter-IPA-${{ github.run_number }}
+          path: build/Nexory.ipa
+
+  build_android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.1'
+          channel: 'stable'
+      - name: Generate Android platform & Build APK
+        run: |
+          flutter create . --platforms=android --org com.nexory --project-name nexory
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk build/Nexory.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nexory-Flutter-APK-${{ github.run_number }}
+          path: build/Nexory.apk
+
+  release:
+    needs: [build_ios, build_android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.${{ github.run_number }}
+          name: Nexory Flutter v2.0.${{ github.run_number }}
+          body: |
+            Нативная сборка Nexory на Flutter (Impeller 120 FPS).
+            - Nexory.ipa (unsigned iOS)
+            - Nexory.apk (Android)
+          files: |
+            artifacts/**/*.ipa
+            artifacts/**/*.apk
+          make_latest: true
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
