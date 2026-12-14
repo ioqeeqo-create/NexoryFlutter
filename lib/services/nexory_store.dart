@@ -8,10 +8,14 @@ class NexoryStore extends ChangeNotifier {
 
   SharedPreferences? _prefs;
 
+  static const defaultGatewayUrl = 'http://85.239.34.229';
+  static const defaultGatewaySecret =
+      'd7e68022ac41dd20db61c45f6ed54222c0bd56e5313f15b50263ef3358c70dca';
+
   // API & Tokens
-  String apiMode = 'direct'; // 'direct' | 'gateway' | 'auto'
-  String gatewayUrl = '';
-  String gatewaySecret = '';
+  String apiMode = 'auto'; // 'direct' | 'gateway' | 'auto'
+  String gatewayUrl = defaultGatewayUrl;
+  String gatewaySecret = defaultGatewaySecret;
   String yandexToken = '';
   String vkToken = '';
   String scClientId = '';
@@ -50,9 +54,11 @@ class NexoryStore extends ChangeNotifier {
     if (raw != null && raw.isNotEmpty) {
       try {
         final map = jsonDecode(raw) as Map<String, dynamic>;
-        apiMode = (map['apiMode'] ?? 'direct').toString();
-        gatewayUrl = (map['gatewayUrl'] ?? '').toString();
-        gatewaySecret = (map['gatewaySecret'] ?? '').toString();
+        apiMode = (map['apiMode'] ?? 'auto').toString();
+        final gwU = (map['gatewayUrl'] ?? '').toString().trim();
+        final gwS = (map['gatewaySecret'] ?? '').toString().trim();
+        gatewayUrl = gwU.isNotEmpty ? gwU : defaultGatewayUrl;
+        gatewaySecret = gwS.isNotEmpty ? gwS : defaultGatewaySecret;
         yandexToken = (map['yandexToken'] ?? '').toString();
         vkToken = (map['vkToken'] ?? '').toString();
         scClientId = (map['scClientId'] ?? '').toString();

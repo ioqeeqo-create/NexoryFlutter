@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
-String? normalizeCoverUrl(String? raw, {int size = 500}) {
+String? normalizeCoverUrl(String? raw, {int size = 300}) {
   if (raw == null) return null;
   var u = raw.trim();
   if (u.isEmpty) return null;
   u = u.replaceAll('%%', '${size}x$size');
+  if (u.contains('avatars.yandex.net')) {
+    u = u.replaceAll('/500x500', '/300x300');
+  }
   if (u.startsWith('//')) {
     u = 'https:$u';
   } else if (!u.startsWith('http://') && !u.startsWith('https://')) {
@@ -30,10 +33,6 @@ class NexoryCover extends StatelessWidget {
     this.borderRadius,
   });
 
-  static const _headers = {
-    'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15',
-  };
-
   @override
   Widget build(BuildContext context) {
     final normalized = normalizeCoverUrl(url);
@@ -43,7 +42,6 @@ class NexoryCover extends StatelessWidget {
             width: width,
             height: height,
             fit: fit,
-            headers: _headers,
             frameBuilder: (_, img, frame, wasSync) {
               if (wasSync) return img;
               return AnimatedOpacity(

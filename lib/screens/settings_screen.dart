@@ -340,13 +340,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _servicesSection(NexoryStore store, Color fg, Color muted, Color card) {
+    const apiModes = [('auto', 'Авто'), ('direct', 'Прямой'), ('gateway', 'Gateway')];
     return [
+      Text('Режим работы API', style: TextStyle(color: muted, fontSize: 13)),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 8,
+        children: apiModes.map((m) {
+          final active = store.apiMode == m.$1;
+          return ChoiceChip(
+            label: Text(m.$2),
+            selected: active,
+            selectedColor: fg,
+            backgroundColor: card,
+            labelStyle: TextStyle(color: active ? (fg == Colors.white ? Colors.black : Colors.white) : fg),
+            onSelected: (_) => store.update(() => store.apiMode = m.$1),
+          );
+        }).toList(),
+      ),
+      const SizedBox(height: 12),
       _tokenField('Яндекс Музыка OAuth Токен', _ymCtrl, fg, muted, card),
       _tokenField('VK Токен', _vkCtrl, fg, muted, card),
       _tokenField('SoundCloud Client ID', _scCtrl, fg, muted, card),
-      _tokenField('Gateway URL (опционально)', _gwUrlCtrl, fg, muted, card),
+      _tokenField('Gateway URL (http://85.239.34.229)', _gwUrlCtrl, fg, muted, card),
       _tokenField('Gateway Secret', _gwSecCtrl, fg, muted, card),
-      const SizedBox(height: 10),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: () {
+            _gwUrlCtrl.text = NexoryStore.defaultGatewayUrl;
+            _gwSecCtrl.text = NexoryStore.defaultGatewaySecret;
+            store.update(() {
+              store.gatewayUrl = NexoryStore.defaultGatewayUrl;
+              store.gatewaySecret = NexoryStore.defaultGatewaySecret;
+              store.apiMode = 'auto';
+            });
+            setState(() => _serviceMsg = 'Подставлен стандартный Gateway');
+          },
+          child: Text('Подставить стандартный Gateway', style: TextStyle(color: muted, fontSize: 12.5)),
+        ),
+      ),
+      const SizedBox(height: 6),
       Row(
         children: [
           Expanded(

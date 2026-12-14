@@ -20,6 +20,8 @@ class FullPlayerScreen extends StatefulWidget {
 
 class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerProviderStateMixin {
   late final AnimationController _vinylCtrl;
+  final ScrollController _lyricsScroll = ScrollController();
+  int _lastLyricIdx = -1;
   bool _showLyrics = false;
 
   @override
@@ -30,6 +32,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
 
   @override
   void dispose() {
+    _lyricsScroll.dispose();
     _vinylCtrl.dispose();
     super.dispose();
   }
@@ -570,22 +573,57 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
     }
     if (lyr.synced.isNotEmpty) {
       final activeIdx = player.currentLyricIndex();
+      if (activeIdx != _lastLyricIdx && activeIdx >= 0) {
+        _lastLyricIdx = activeIdx;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!_lyricsScroll.hasClients) return;
+          final max = _lyricsScroll.position.maxScrollExtent;
+          final target = (activeIdx * 52.0 - 110.0).clamp(0.0, max);
+          _lyricsScroll.animateTo(
+            target,
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+          );
+        });
+      }
       return ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 20),
+        controller: _lyricsScroll,
+        padding: const EdgeInsets.symmetric(vertical: 48),
         itemCount: lyr.synced.length,
         itemBuilder: (ctx, i) {
           final line = lyr.synced[i];
           final active = i == activeIdx;
+          final passed = activeIdx >= 0 && i < activeIdx;
           return GestureDetector(
-            onTap: () => player.seek(Duration(milliseconds: (line.timeSec * 1000).round())),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              player.seek(Duration(milliseconds: (line.timeSec * 1000).round()));
+            },
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                line.text,
-                style: TextStyle(
-                  color: active ? Colors.white : Colors.white38,
-                  fontSize: active ? 22 : 17,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: AnimatedScale(
+                scale: active ? 1.04 : 0.97,
+                alignment: Alignment.centerLeft,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: active ? 1.0 : (passed ? 0.42 : 0.30),
+                  duration: const Duration(milliseconds: 300),
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    style: TextStyle(
+                      fontFamily: 'MedeoSans',
+                      color: Colors.white,
+                      fontSize: active ? 23 : 18,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      height: 1.28,
+                      shadows: active
+                          ? const [Shadow(color: Color(0x66FFFFFF), blurRadius: 14)]
+                          : null,
+                    ),
+                    child: Text(line.text),
+                  ),
                 ),
               ),
             ),

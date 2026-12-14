@@ -13,7 +13,7 @@ class NexoryApi {
   final NexoryStore store;
   NexoryApi(this.store);
 
-  String? _ymCover(Map t, {int size = 500}) {
+  String? _ymCover(Map t, {int size = 300}) {
     var raw = t['coverUri']?.toString();
     if (raw == null || raw.isEmpty) {
       final albums = t['albums'];
@@ -46,28 +46,48 @@ class NexoryApi {
         'Content-Type': 'application/json',
       };
 
+  List<String> _gatewayBases() {
+    final raw = store.gatewayUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (raw.isEmpty) return [];
+    final out = <String>[raw];
+    if (!RegExp(r':\d+$').hasMatch(raw)) {
+      out.add('$raw:3950');
+    } else if (raw.endsWith(':3950')) {
+      out.add(raw.substring(0, raw.length - 5));
+    }
+    return out;
+  }
+
   Future<Map<String, dynamic>> _postGateway(String path, Map<String, dynamic> body,
-      {Duration timeout = const Duration(seconds: 25)}) async {
-    final base = store.gatewayUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      {Duration timeout = const Duration(seconds: 18)}) async {
+    final bases = _gatewayBases();
     final secret = store.gatewaySecret.trim();
-    if (base.isEmpty || secret.isEmpty) {
+    if (bases.isEmpty || secret.isEmpty) {
       throw Exception('Укажите URL и Secret Gateway в настройках');
     }
-    final res = await http
-        .post(
-          Uri.parse('$base/mobile/v1$path'),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $secret',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    if (res.statusCode >= 400 || data['ok'] == false) {
-      throw Exception(data['error'] ?? 'HTTP ${res.statusCode}');
+    Object? lastErr;
+    for (final base in bases) {
+      try {
+        final res = await http
+            .post(
+              Uri.parse('$base/mobile/v1$path'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $secret',
+              },
+              body: jsonEncode(body),
+            )
+            .timeout(timeout);
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        if (res.statusCode >= 400 || data['ok'] == false) {
+          throw Exception(data['error'] ?? 'HTTP ${res.statusCode}');
+        }
+        return data;
+      } catch (e) {
+        lastErr = e;
+      }
     }
-    return data;
+    throw Exception(lastErr?.toString().replaceFirst('Exception: ', '') ?? 'Gateway не отвечает');
   }
 
   Map<String, String> _gatewayTokens() => {
@@ -465,50 +485,145 @@ class NexoryApi {
 
   // --- PLAYLIST IMPORT ---
 
+  List<Track> _mapYmRows(List rows) {
+    return rows.whereType<Map>().map((row) {
+      final t = (row['track'] as Map?) ?? row;
+      final artists = (t['artists'] as List? ?? [])
+          .map((a) => a['name']?.toString() ?? '')
+          .where((s) => s.isNotEmpty)
+          .join(', ');
+      return Track(
+        id: (t['id'] ?? row['id'] ?? '').toString().split(':').first,
+        source: 'yandex',
+        title: (t['title'] ?? 'Трек').toString(),
+        artist: artists.isEmpty ? '—' : artists,
+        cover: _ymCover(t, size: 300),
+        durationMs: (t['durationMs'] as num?)?.toInt(),
+      );
+    }).where((t) => t.id.isNotEmpty).toList();
+  }
+
   Future<PlaylistModel> importByLink(String url) async {
     final link = url.trim();
     if (link.isEmpty) throw Exception('Вставь ссылку на плейлист');
 
-    // Yandex Playlist or Likes
-    final ymPl = RegExp(r'music\.yandex\.[a-z]+/users/([^/]+)/playlists/(\d+)', caseSensitive: false).firstMatch(link);
-    if (ymPl != null && store.yandexToken.trim().isNotEmpty) {
+    // 1. Yandex direct import (full URL, short /playlists/<uuid>, or /album/<id>)
+    if (link.contains('yandex') && store.yandexToken.trim().isNotEmpty) {
       final oauth = _cleanYmToken(store.yandexToken);
-      final owner = ymPl.group(1)!;
-      final kind = ymPl.group(2)!;
-      final res = await http
-          .get(Uri.parse('$_ymBase/users/$owner/playlists/$kind'), headers: _ymHeaders(oauth))
-          .timeout(const Duration(seconds: 20));
-      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-      final pl = data['result'] as Map<String, dynamic>?;
-      if (pl == null) throw Exception('Плейлист Яндекса не найден');
-      final rows = pl['tracks'] as List? ?? [];
-      final tracks = rows.whereType<Map>().map((row) {
-        final t = (row['track'] as Map?) ?? row;
-        final artists = (t['artists'] as List? ?? []).map((a) => a['name']?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
-        final coverUri = t['coverUri']?.toString();
-        return Track(
-          id: (t['id'] ?? row['id'] ?? '').toString(),
-          source: 'yandex',
-          title: (t['title'] ?? 'Трек').toString(),
-          artist: artists.isEmpty ? '—' : artists,
-          cover: coverUri != null ? 'https://${coverUri.replaceAll('%%', '400x400')}' : null,
-          durationMs: (t['durationMs'] as num?)?.toInt(),
-        );
-      }).where((t) => t.id.isNotEmpty).toList();
-      return PlaylistModel(
-        id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
-        name: (pl['title'] ?? 'Плейлист Яндекса').toString(),
-        tracks: tracks,
-      );
+
+      final albumM = RegExp(r'/album/(\d+)', caseSensitive: false).firstMatch(link);
+      if (albumM != null) {
+        final aid = albumM.group(1)!;
+        final res = await http
+            .get(Uri.parse('$_ymBase/albums/$aid/with-tracks'), headers: _ymHeaders(oauth))
+            .timeout(const Duration(seconds: 20));
+        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+        final r = data['result'] as Map<String, dynamic>? ?? {};
+        final vols = r['volumes'] as List? ?? [];
+        final allRows = <dynamic>[];
+        for (final v in vols) {
+          if (v is List) allRows.addAll(v);
+        }
+        final tracks = _mapYmRows(allRows);
+        if (tracks.isNotEmpty) {
+          return PlaylistModel(
+            id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
+            name: (r['title'] ?? 'Альбом Яндекса').toString(),
+            tracks: tracks,
+          );
+        }
+      }
+
+      String? owner;
+      String? kind;
+      final ymFull = RegExp(r'/users/([^/?#]+)/playlists/([^/?#]+)', caseSensitive: false).firstMatch(link);
+      final ymShort = RegExp(r'/playlists/([^/?#]+)', caseSensitive: false).firstMatch(link);
+      if (ymFull != null) {
+        owner = Uri.decodeComponent(ymFull.group(1)!);
+        kind = Uri.decodeComponent(ymFull.group(2)!);
+      } else if (ymShort != null) {
+        kind = Uri.decodeComponent(ymShort.group(1)!);
+        // Resolve current user UID
+        final accRes = await http.get(Uri.parse('$_ymBase/account/status'), headers: _ymHeaders(oauth)).timeout(const Duration(seconds: 12));
+        final accData = jsonDecode(utf8.decode(accRes.bodyBytes)) as Map<String, dynamic>;
+        owner = (accData['result']?['account']?['uid'] ?? '').toString();
+      }
+
+      if (kind != null && kind.isNotEmpty) {
+        // Try /playlist/{uuid} first for UUID-like links, then /users/{owner}/playlists/{kind}
+        final candidates = <Uri>[
+          if (ymFull == null) Uri.parse('$_ymBase/playlist/${Uri.encodeComponent(kind)}?rich-tracks=true'),
+          if (owner != null && owner.isNotEmpty)
+            Uri.parse('$_ymBase/users/${Uri.encodeComponent(owner)}/playlists/${Uri.encodeComponent(kind)}?rich-tracks=true'),
+        ];
+        for (final u in candidates) {
+          try {
+            final res = await http.get(u, headers: _ymHeaders(oauth)).timeout(const Duration(seconds: 18));
+            if (res.statusCode != 200) continue;
+            final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+            final pl = data['result'] as Map<String, dynamic>?;
+            if (pl == null) continue;
+            final tracks = _mapYmRows(pl['tracks'] as List? ?? []);
+            if (tracks.isNotEmpty) {
+              return PlaylistModel(
+                id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
+                name: (pl['title'] ?? 'Плейлист Яндекса').toString(),
+                tracks: tracks,
+              );
+            }
+          } catch (_) {}
+        }
+      }
     }
 
+    // 2. VK direct import
+    final vkM = RegExp(r'(?:music\.vk\.com/playlist|vk\.com/music/playlist|audio_playlist)(-?\d+)_(\d+)(?:_([a-zA-Z0-9_-]+))?', caseSensitive: false).firstMatch(link);
+    if (vkM != null && store.vkToken.trim().isNotEmpty) {
+      final ownerId = vkM.group(1)!;
+      final albumId = vkM.group(2)!;
+      final accessKey = vkM.group(3);
+      final body = <String, String>{
+        'owner_id': ownerId,
+        'album_id': albumId,
+        'access_token': store.vkToken.trim(),
+        'count': '500',
+        'v': '5.131',
+      };
+      if (accessKey != null && accessKey.isNotEmpty) body['access_key'] = accessKey;
+      final res = await http
+          .post(Uri.parse('https://api.vk.com/method/audio.get'), headers: {'User-Agent': _vkUa}, body: body)
+          .timeout(const Duration(seconds: 20));
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final resp = data['response'];
+      final items = resp is List ? resp : (resp is Map ? (resp['items'] as List? ?? []) : []);
+      final tracks = items.whereType<Map>().where((t) => (t['url'] ?? '').toString().isNotEmpty).map((t) {
+        return Track(
+          id: '${t['owner_id'] ?? ownerId}_${t['id']}',
+          source: 'vk',
+          title: (t['title'] ?? 'Без названия').toString(),
+          artist: (t['artist'] ?? '—').toString(),
+          url: t['url'].toString(),
+          cover: t['album']?['thumb']?['photo_300']?.toString(),
+          durationMs: ((t['duration'] as num?)?.toInt() ?? 0) * 1000,
+        );
+      }).toList();
+      if (tracks.isNotEmpty) {
+        return PlaylistModel(
+          id: 'pl_${DateTime.now().millisecondsSinceEpoch}',
+          name: 'VK плейлист',
+          tracks: tracks,
+        );
+      }
+    }
+
+    // 3. Gateway fallback
     if (store.hasGateway) {
       final data = await _postGateway('/playlist/import', {'url': link, 'tokens': _gatewayTokens()});
       final plMap = (data['playlist'] as Map?) ?? data;
       return PlaylistModel.fromJson(Map<String, dynamic>.from(plMap));
     }
 
-    throw Exception('Поддерживается прямая ссылка на плейлист Яндекс Музыки (при наличии токена) или любой URL через Gateway');
+    throw Exception('Не удалось импортировать. Проверь токен Яндекса/VK или настройки Gateway');
   }
 
   // --- LYRICS (KARAOKE LRC + PLAIN) ---
