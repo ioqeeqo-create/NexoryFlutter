@@ -23,6 +23,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
   final ScrollController _lyricsScroll = ScrollController();
   int _lastLyricIdx = -1;
   bool _showLyrics = false;
+  double _dragY = 0;
+  bool _isDragging = false;
 
   @override
   void initState() {
@@ -169,9 +171,37 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
       _vinylCtrl.stop();
     }
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
+    final dragProgress = (_dragY / 320).clamp(0.0, 1.0);
+    return GestureDetector(
+      onVerticalDragStart: (_) => setState(() => _isDragging = true),
+      onVerticalDragUpdate: (d) {
+        if (d.delta.dy > 0 || _dragY > 0) {
+          setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, 420.0));
+        }
+      },
+      onVerticalDragEnd: (d) {
+        final vel = d.primaryVelocity ?? 0;
+        if (_dragY > 110 || vel > 550) {
+          HapticFeedback.lightImpact();
+          Navigator.pop(context);
+        } else {
+          setState(() {
+            _isDragging = false;
+            _dragY = 0;
+          });
+        }
+      },
+      child: AnimatedContainer(
+        duration: _isDragging ? Duration.zero : const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _dragY, 0)
+          ..scale(1.0 - dragProgress * 0.05),
+        transformAlignment: Alignment.topCenter,
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(_dragY > 2 ? 32 : 0)),
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            body: Stack(
         fit: StackFit.expand,
         children: [
           // Background Layer
@@ -485,6 +515,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
           ),
         ],
       ),
+    ),
+    ),
     );
   }
 

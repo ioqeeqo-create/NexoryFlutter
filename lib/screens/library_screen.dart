@@ -21,6 +21,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _newestFirst = true;
   String? _openedPlaylistId;
   bool _openedLikes = false;
+  double _detailDragX = 0;
+  bool _detailDragging = false;
   final _urlCtrl = TextEditingController();
   bool _importing = false;
   String? _importStatus;
@@ -95,12 +97,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final showPls = _filter == 'all' || _filter == 'playlists';
     final hasAny = (showLikes && store.likes.isNotEmpty) || (showPls && pls.isNotEmpty);
 
+    final inDetail = _openedLikes || _openedPlaylistId != null;
     return SafeArea(
       bottom: false,
-      child: (_openedLikes || _openedPlaylistId != null)
-          ? _buildPlaylistDetail(store, player, fg, muted, card)
-          : Column(
-        children: [
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 260),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) {
+          final isDetail = child.key == const ValueKey('detail');
+          final offset = isDetail
+              ? Tween(begin: const Offset(0.18, 0), end: Offset.zero).animate(anim)
+              : Tween(begin: const Offset(-0.08, 0), end: Offset.zero).animate(anim);
+          return SlideTransition(position: offset, child: FadeTransition(opacity: anim, child: child));
+        },
+        child: inDetail
+            ? KeyedSubtree(
+                key: const ValueKey('detail'),
+                child: _buildPlaylistDetail(store, player, fg, muted, card),
+              )
+            : Column(
+                key: const ValueKey('root'),
+                children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
@@ -173,6 +191,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     : _buildPlaylistGrid(store, pls, showLikes, showPls, fg, muted, card)),
           ),
         ],
+      ),
       ),
     );
   }
@@ -335,8 +354,36 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final tracks = _openedLikes ? store.likes : (pl?.tracks ?? const []);
     final cover = tracks.isNotEmpty ? tracks.first.cover : null;
 
-    return Column(
-      children: [
+    return GestureDetector(
+      onHorizontalDragStart: (_) => setState(() => _detailDragging = true),
+      onHorizontalDragUpdate: (d) {
+        if (d.delta.dx > 0 || _detailDragX > 0) {
+          setState(() => _detailDragX = (_detailDragX + d.delta.dx).clamp(0.0, 360.0));
+        }
+      },
+      onHorizontalDragEnd: (d) {
+        final vel = d.primaryVelocity ?? 0;
+        if (_detailDragX > 95 || vel > 480) {
+          HapticFeedback.lightImpact();
+          setState(() {
+            _detailDragging = false;
+            _detailDragX = 0;
+            _openedLikes = false;
+            _openedPlaylistId = null;
+          });
+        } else {
+          setState(() {
+            _detailDragging = false;
+            _detailDragX = 0;
+          });
+        }
+      },
+      child: AnimatedContainer(
+        duration: _detailDragging ? Duration.zero : const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(_detailDragX, 0, 0),
+        child: Column(
+          children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
           child: Row(
@@ -452,6 +499,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ),
       ],
+    ),
+    ),
     );
   }
 

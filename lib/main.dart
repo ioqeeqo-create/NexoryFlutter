@@ -44,6 +44,13 @@ class NexoryApp extends StatelessWidget {
         scaffoldBackgroundColor: store.bgColor,
         fontFamily: store.fontFamily,
       ),
+      builder: (ctx, child) {
+        final mq = MediaQuery.of(ctx);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(store.fontScale)),
+          child: child ?? const SizedBox(),
+        );
+      },
       home: const NexoryShell(),
     );
   }
@@ -62,6 +69,9 @@ class _NexoryShellState extends State<NexoryShell> {
   void _openFullPlayer() {
     Navigator.of(context).push(
       PageRouteBuilder(
+        opaque: false,
+        transitionDuration: const Duration(milliseconds: 340),
+        reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, __, ___) => FullPlayerScreen(
           onAddToPlaylist: () => _pickPlaylistDialog(context.read<NexoryPlayer>().currentTrack),
         ),
