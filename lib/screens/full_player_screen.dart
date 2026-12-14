@@ -241,9 +241,21 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
 
                   // Center Area: Lyrics OR Standard/Vinyl Cover OR Spacer for Large
                   Expanded(
-                    child: _showLyrics
-                        ? _buildLyricsView(player)
-                        : _buildCenterCover(store.fpDisplayMode, track),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _showLyrics
+                          ? ShaderMask(
+                              shaderCallback: (rect) => const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+                                stops: [0.0, 0.08, 0.88, 1.0],
+                              ).createShader(rect),
+                              blendMode: BlendMode.dstIn,
+                              child: _buildLyricsView(player),
+                            )
+                          : _buildCenterCover(store.fpDisplayMode, track),
+                    ),
                   ),
 
                   // Track Title & Artist (Medeo Pixel)

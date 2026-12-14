@@ -13,6 +13,22 @@ class NexoryApi {
   final NexoryStore store;
   NexoryApi(this.store);
 
+  String? _ymCover(Map t, {int size = 500}) {
+    var raw = t['coverUri']?.toString();
+    if (raw == null || raw.isEmpty) {
+      final albums = t['albums'];
+      if (albums is List && albums.isNotEmpty && albums.first is Map) {
+        raw = (albums.first as Map)['coverUri']?.toString();
+      }
+    }
+    raw ??= t['ogImage']?.toString();
+    if (raw == null || raw.trim().isEmpty) return null;
+    raw = raw.trim().replaceAll('%%', '${size}x$size');
+    if (raw.startsWith('//')) return 'https:$raw';
+    if (!raw.startsWith('http://') && !raw.startsWith('https://')) return 'https://$raw';
+    return raw.replaceFirst('http://', 'https://');
+  }
+
   String _cleanYmToken(String raw) {
     var t = raw.trim();
     t = t.replaceFirst(RegExp(r'^OAuth\s+', caseSensitive: false), '');
@@ -152,13 +168,12 @@ class NexoryApi {
         final rows = data['result']?['tracks']?['results'] as List? ?? [];
         return rows.whereType<Map>().map((t) {
           final artists = (t['artists'] as List? ?? []).map((a) => a['name']?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
-          final coverUri = t['coverUri']?.toString();
           return Track(
             id: t['id'].toString(),
             source: 'yandex',
             title: (t['title'] ?? 'Без названия').toString(),
             artist: artists.isEmpty ? '—' : artists,
-            cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '400x400') : 'https://${coverUri.replaceAll('%%', '400x400')}') : null,
+            cover: _ymCover(t, size: 400),
             durationMs: (t['durationMs'] as num?)?.toInt(),
           );
         }).toList();
@@ -381,13 +396,12 @@ class NexoryApi {
       final t = item['track'] as Map?;
       if (t == null) continue;
       final artists = (t['artists'] as List? ?? []).map((a) => a['name']?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
-      final coverUri = t['coverUri']?.toString();
       tracks.add(Track(
         id: t['id'].toString(),
         source: 'yandex',
         title: (t['title'] ?? 'Без названия').toString(),
         artist: artists.isEmpty ? '—' : artists,
-        cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '500x500') : 'https://${coverUri.replaceAll('%%', '500x500')}') : null,
+        cover: _ymCover(t, size: 500),
         durationMs: (t['durationMs'] as num?)?.toInt(),
         batchId: batchId,
         radioSessionId: sessionId ?? r['radioSessionId']?.toString(),
