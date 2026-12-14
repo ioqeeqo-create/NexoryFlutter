@@ -1,0 +1,607 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:provider/provider.dart';
+import '../models/track.dart';
+import '../services/nexory_player.dart';
+import '../services/nexory_store.dart';
+import '../widgets/seekbar_widget.dart';
+import '../widgets/solar_icon.dart';
+
+class FullPlayerScreen extends StatefulWidget {
+  final VoidCallback onAddToPlaylist;
+  const FullPlayerScreen({super.key, required this.onAddToPlaylist});
+
+  @override
+  State<FullPlayerScreen> createState() => _FullPlayerScreenState();
+}
+
+class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _vinylCtrl;
+  bool _showLyrics = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _vinylCtrl = AnimationController(vsync: this, duration: const Duration(seconds: 10))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _vinylCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  void _openPlayerOptions(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF131317),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) {
+        return Consumer<NexoryStore>(
+          builder: (ctx, store, _) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Отображение плеера', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: const [
+                        ('large', 'Большой'),
+                        ('standard', 'Стандартный'),
+                        ('vinyl', 'Пластинка'),
+                      ].map((e) {
+                        final active = store.fpDisplayMode == e.$1;
+                        return ChoiceChip(
+                          label: Text(e.$2),
+                          selected: active,
+                          selectedColor: Colors.white,
+                          backgroundColor: const Color(0xFF1E1E24),
+                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            store.update(() => store.fpDisplayMode = e.$1);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Фон плеера', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: const [
+                        ('blur', 'Размытие'),
+                        ('blob', 'Пятно'),
+                        ('dim', 'Затемнение'),
+                        ('animated', 'Анимированный'),
+                      ].map((e) {
+                        final active = store.fpBgMode == e.$1;
+                        return ChoiceChip(
+                          label: Text(e.$2),
+                          selected: active,
+                          selectedColor: Colors.white,
+                          backgroundColor: const Color(0xFF1E1E24),
+                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            store.update(() => store.fpBgMode = e.$1);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Стиль полосы перемотки', style: TextStyle(color: Colors.white60, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: const [
+                        ('wave', 'Волновой'),
+                        ('live', 'Живая волна'),
+                        ('classic', 'Классический'),
+                        ('thin', 'Тонкий'),
+                        ('smooth', 'Плавный'),
+                        ('wavy', 'Волнистый'),
+                        ('shimmer', 'Переливы'),
+                      ].map((e) {
+                        final active = store.seekbarStyle == e.$1;
+                        return ChoiceChip(
+                          label: Text(e.$2),
+                          selected: active,
+                          selectedColor: Colors.white,
+                          backgroundColor: const Color(0xFF1E1E24),
+                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            store.update(() => store.seekbarStyle = e.$1);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final player = context.watch<NexoryPlayer>();
+    final track = player.currentTrack;
+    final next = player.nextTrack;
+    final h = MediaQuery.of(context).size.height;
+    final liked = store.isLiked(track);
+
+    if (player.isPlaying) {
+      if (!_vinylCtrl.isAnimating) _vinylCtrl.repeat();
+    } else {
+      _vinylCtrl.stop();
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Background Layer
+          _buildBackground(track, store.fpBgMode),
+
+          // Large Full-Bleed Cover with smooth ShaderMask fade
+          if (store.fpDisplayMode == 'large' && !_showLyrics)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: h * 0.58,
+              child: ShaderMask(
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                  stops: [0.0, 0.36, 0.94],
+                ).createShader(rect),
+                blendMode: BlendMode.dstIn,
+                child: _coverImage(track?.cover, fit: BoxFit.cover),
+              ),
+            ),
+
+          // Main Content
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+              child: Column(
+                children: [
+                  // Top Header: clean chevron-down + compact pill + menu
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const SolarIcon('alt-arrow-down-linear', size: 24, color: Colors.white),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0x8C14141A),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipOval(
+                              child: SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: _coverImage(track?.cover, fit: BoxFit.cover),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              player.isWaveMode ? 'Моя волна' : 'Очередь',
+                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => _openPlayerOptions(context),
+                        icon: const Icon(Icons.more_vert, color: Colors.white, size: 24),
+                      ),
+                    ],
+                  ),
+
+                  // Center Area: Lyrics OR Standard/Vinyl Cover OR Spacer for Large
+                  Expanded(
+                    child: _showLyrics
+                        ? _buildLyricsView(player)
+                        : _buildCenterCover(store.fpDisplayMode, track),
+                  ),
+
+                  // Track Title & Artist (Medeo Pixel)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track?.title ?? 'Нет трека',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            ClipOval(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: _coverImage(track?.cover, fit: BoxFit.cover),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                track?.artist ?? '—',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: 'MedeoPixel',
+                                  color: Color(0xB8FFFFFF),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Waveform Seekbar
+                  SeekbarWidget(
+                    position: player.position,
+                    duration: player.duration,
+                    style: store.seekbarStyle,
+                    isPlaying: player.isPlaying,
+                    onSeek: player.seek,
+                  ),
+
+                  // Timecodes + "Далее: [track]" capsule
+                  Row(
+                    children: [
+                      Text(
+                        _fmt(player.position),
+                        style: const TextStyle(fontFamily: 'MedeoMono', color: Color(0xA6FFFFFF), fontSize: 12),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Center(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              next != null ? 'Далее: ${next.title}' : 'Конец очереди',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 11.5),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        _fmt(player.duration),
+                        style: const TextStyle(fontFamily: 'MedeoMono', color: Color(0xA6FFFFFF), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Main Controls Capsule (no circle behind Play/Pause)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(32),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      child: Container(
+                        height: 70,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(32),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            IconButton(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                player.toggleRepeat();
+                              },
+                              icon: SolarIcon(
+                                'repeat-linear',
+                                size: 22,
+                                color: player.loopMode == LoopMode.off ? Colors.white54 : Colors.white,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                player.prev();
+                              },
+                              icon: const SolarIcon('skip-previous-bold', size: 26, color: Colors.white),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                player.togglePlay();
+                              },
+                              icon: SolarIcon(
+                                player.isPlaying ? 'pause-bold' : 'play-bold',
+                                size: 32,
+                                color: Colors.white,
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                player.next();
+                              },
+                              icon: const SolarIcon('skip-next-bold', size: 26, color: Colors.white),
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                player.toggleShuffle();
+                              },
+                              icon: SolarIcon(
+                                'shuffle-linear',
+                                size: 22,
+                                color: player.shuffle ? Colors.white : Colors.white54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Bottom Action Pills (+ / Like / Download) and (T / Tuning)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _glassPill(
+                        children: [
+                          IconButton(
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              widget.onAddToPlaylist();
+                            },
+                            icon: const Icon(Icons.add, color: Colors.white, size: 22),
+                          ),
+                          IconButton(
+                            onPressed: () {
+                              if (track == null) return;
+                              HapticFeedback.mediumImpact();
+                              store.toggleLike(track);
+                            },
+                            icon: SolarIcon(
+                              liked ? 'heart-linear' : 'heart-broken-linear',
+                              size: 21,
+                              color: liked ? const Color(0xFFFF4D6D) : Colors.white,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Трек кэшируется при проигрывании')),
+                              );
+                            },
+                            icon: const SolarIcon('download-minimalistic-linear', size: 21, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      _glassPill(
+                        children: [
+                          IconButton(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _showLyrics = !_showLyrics);
+                            },
+                            icon: Text(
+                              'T',
+                              style: TextStyle(
+                                color: _showLyrics ? Colors.white : Colors.white70,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _openPlayerOptions(context),
+                            icon: const SolarIcon('tuning-2-linear', size: 21, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _glassPill({required List<Widget> children}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: children),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBackground(Track? track, String bgMode) {
+    if (bgMode == 'dim') {
+      return Container(color: const Color(0xFF070709));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (track?.cover != null && track!.cover!.isNotEmpty)
+          Image.network(track.cover!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
+        else
+          Container(color: const Color(0xFF101016)),
+        BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 50, sigmaY: 50),
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: bgMode == 'blob'
+                    ? [Colors.black.withValues(alpha: 0.55), Colors.black.withValues(alpha: 0.90)]
+                    : [Colors.black.withValues(alpha: 0.65), Colors.black.withValues(alpha: 0.94)],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCenterCover(String mode, Track? track) {
+    if (mode == 'large') return const SizedBox.expand();
+    if (mode == 'vinyl') {
+      return Center(
+        child: RotationTransition(
+          turns: _vinylCtrl,
+          child: Container(
+            width: 248,
+            height: 248,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF0B0B10), width: 16),
+              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 30)],
+            ),
+            child: ClipOval(child: _coverImage(track?.cover, fit: BoxFit.cover)),
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: SizedBox(
+          width: 270,
+          height: 270,
+          child: _coverImage(track?.cover, fit: BoxFit.cover),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLyricsView(NexoryPlayer player) {
+    final lyr = player.lyrics;
+    if (!lyr.ok) {
+      return const Center(
+        child: Text('Текст не найден', style: TextStyle(color: Colors.white60, fontSize: 16)),
+      );
+    }
+    if (lyr.synced.isNotEmpty) {
+      final activeIdx = player.currentLyricIndex();
+      return ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        itemCount: lyr.synced.length,
+        itemBuilder: (ctx, i) {
+          final line = lyr.synced[i];
+          final active = i == activeIdx;
+          return GestureDetector(
+            onTap: () => player.seek(Duration(milliseconds: (line.timeSec * 1000).round())),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                line.text,
+                style: TextStyle(
+                  color: active ? Colors.white : Colors.white38,
+                  fontSize: active ? 22 : 17,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    }
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Text(
+        lyr.plain,
+        style: const TextStyle(color: Colors.white70, fontSize: 16, height: 1.55),
+      ),
+    );
+  }
+
+  Widget _coverImage(String? url, {BoxFit fit = BoxFit.cover}) {
+    if (url != null && url.isNotEmpty) {
+      return Image.network(url, fit: fit, errorBuilder: (_, __, ___) => _fallback());
+    }
+    return _fallback();
+  }
+
+  Widget _fallback() => Container(
+        color: const Color(0xFF17171D),
+        alignment: Alignment.center,
+        child: Image.asset('assets/images/nexory-icon.png', width: 64, height: 64),
+      );
+}
