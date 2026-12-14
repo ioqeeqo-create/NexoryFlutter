@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/nexory_cover.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -269,16 +270,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
           decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18)),
           child: Row(
             children: [
-              ClipRRect(
+              NexoryCover(
+                url: cover,
+                width: 52,
+                height: 52,
                 borderRadius: BorderRadius.circular(12),
-                child: (cover != null && cover.isNotEmpty)
-                    ? Image.network(cover, width: 52, height: 52, fit: BoxFit.cover)
-                    : Container(
-                        width: 52,
-                        height: 52,
-                        color: Colors.white10,
-                        child: Image.asset('assets/images/nexory-icon.png'),
-                      ),
               ),
               const SizedBox(width: 12),
               Expanded(

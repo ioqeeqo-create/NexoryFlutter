@@ -108,7 +108,7 @@ class _WaveMatrixPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height);
-    final step = side / 27.0;
+    final step = side / 39.0;
     final cx = size.width / 2;
     final cy = size.height / 2;
 
@@ -118,34 +118,39 @@ class _WaveMatrixPainter extends CustomPainter {
       final bx = orbit * math.cos(a) + 0.11 * math.sin(t * 0.66 + i * 1.7);
       final by = orbit * math.sin(a) + 0.08 * math.cos(t * 0.73 + i * 2);
       final r = 0.255 + 0.045 * math.sin(t * 0.91 + i * 2.4) + (isPlaying ? 0.025 : 0.0);
-      return [bx, by, r];
+      final z = 0.5 + 0.5 * math.sin(t * 0.7 + i * 2.1);
+      return [bx, by, r, z];
     });
 
-    final paint = Paint()..color = dotColor;
     final rx = ripplePos != null ? (ripplePos!.dx / size.width) * 2 - 1 : 0.0;
     final ry = ripplePos != null ? (ripplePos!.dy / size.height) * 2 - 1 : 0.0;
 
-    for (int j = -13; j <= 13; j++) {
-      for (int i = -13; i <= 13; i++) {
-        final x = i / 13.0;
-        final y = j / 13.0;
+    for (int j = -19; j <= 19; j++) {
+      for (int i = -19; i <= 19; i++) {
+        final x = i / 19.0;
+        final y = j / 19.0;
         double field = 0;
+        double depth = 0;
         for (int b = 0; b < 3; b++) {
           final dx = x - balls[b][0];
           final dy = y - balls[b][1];
           final r = balls[b][2];
-          field += math.exp(-((dx * dx + dy * dy) / (r * r)) * 1.15);
+          final f = math.exp(-((dx * dx + dy * dy) / (r * r)) * 1.15);
+          field += f;
+          depth += f * balls[b][3];
         }
         if (rippleStrength > 0.02 && ripplePos != null) {
           final rd = math.sqrt((x - rx) * (x - rx) + (y - ry) * (y - ry));
           field += math.exp(-rd * rd * 10) * rippleStrength * 0.28;
         }
-        final scale = _smooth(0.24, 0.42, field);
+        final scale = _smooth(0.23, 0.46, field);
         if (scale < 0.02) continue;
+        final shade = (1.0 - 0.15 * math.pow(depth / field, 2)).clamp(0.82, 1.0);
+        final c = Color.lerp(Colors.black, dotColor, shade) ?? dotColor;
         canvas.drawCircle(
           Offset(i * step + cx, j * step + cy),
-          step * 0.43 * scale,
-          paint,
+          step * 0.42 * scale,
+          Paint()..color = c,
         );
       }
     }

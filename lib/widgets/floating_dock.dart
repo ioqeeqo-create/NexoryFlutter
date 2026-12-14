@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import 'nexory_cover.dart';
 import 'solar_icon.dart';
 
 class FloatingDock extends StatelessWidget {
@@ -134,16 +135,11 @@ class FloatingDock extends StatelessWidget {
                     child: Row(
                       children: [
                         if (!isMinimal) ...[
-                          ClipRRect(
+                          NexoryCover(
+                            url: track.cover,
+                            width: 42,
+                            height: 42,
                             borderRadius: BorderRadius.circular(11),
-                            child: (track.cover != null && track.cover!.isNotEmpty)
-                                ? Image.network(track.cover!, width: 42, height: 42, fit: BoxFit.cover)
-                                : Container(
-                                    width: 42,
-                                    height: 42,
-                                    color: Colors.white10,
-                                    child: Image.asset('assets/images/nexory-icon.png'),
-                                  ),
                           ),
                           const SizedBox(width: 10),
                         ],

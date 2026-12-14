@@ -158,7 +158,7 @@ class NexoryApi {
             source: 'yandex',
             title: (t['title'] ?? 'Без названия').toString(),
             artist: artists.isEmpty ? '—' : artists,
-            cover: coverUri != null ? 'https://${coverUri.replaceAll('%%', '400x400')}' : null,
+            cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '400x400') : 'https://${coverUri.replaceAll('%%', '400x400')}') : null,
             durationMs: (t['durationMs'] as num?)?.toInt(),
           );
         }).toList();
@@ -387,7 +387,7 @@ class NexoryApi {
         source: 'yandex',
         title: (t['title'] ?? 'Без названия').toString(),
         artist: artists.isEmpty ? '—' : artists,
-        cover: coverUri != null ? 'https://${coverUri.replaceAll('%%', '500x500')}' : null,
+        cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '500x500') : 'https://${coverUri.replaceAll('%%', '500x500')}') : null,
         durationMs: (t['durationMs'] as num?)?.toInt(),
         batchId: batchId,
         radioSessionId: sessionId ?? r['radioSessionId']?.toString(),
@@ -413,7 +413,7 @@ class NexoryApi {
         source: 'yandex',
         title: (t['title'] ?? 'Без названия').toString(),
         artist: artists.isEmpty ? '—' : artists,
-        cover: coverUri != null ? 'https://${coverUri.replaceAll('%%', '500x500')}' : null,
+        cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '500x500') : 'https://${coverUri.replaceAll('%%', '500x500')}') : null,
         durationMs: (t['durationMs'] as num?)?.toInt(),
         batchId: batchId,
       );

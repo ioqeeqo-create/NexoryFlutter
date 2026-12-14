@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/track.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/nexory_cover.dart';
 import '../widgets/seekbar_widget.dart';
 import '../widgets/solar_icon.dart';
 
@@ -498,20 +499,17 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (track?.cover != null && track!.cover!.isNotEmpty)
-          Image.network(track.cover!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox())
-        else
-          Container(color: const Color(0xFF101016)),
+        NexoryCover(url: track?.cover, fit: BoxFit.cover),
         BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 50, sigmaY: 50),
+          filter: ImageFilter.blur(sigmaX: 52, sigmaY: 52),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: bgMode == 'blob'
-                    ? [Colors.black.withValues(alpha: 0.55), Colors.black.withValues(alpha: 0.90)]
-                    : [Colors.black.withValues(alpha: 0.65), Colors.black.withValues(alpha: 0.94)],
+                    ? [Colors.black.withValues(alpha: 0.35), Colors.black.withValues(alpha: 0.85)]
+                    : [Colors.black.withValues(alpha: 0.48), Colors.black.withValues(alpha: 0.90)],
               ),
             ),
           ),
@@ -593,15 +591,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
   }
 
   Widget _coverImage(String? url, {BoxFit fit = BoxFit.cover}) {
-    if (url != null && url.isNotEmpty) {
-      return Image.network(url, fit: fit, errorBuilder: (_, __, ___) => _fallback());
-    }
-    return _fallback();
+    return NexoryCover(url: url, fit: fit);
   }
-
-  Widget _fallback() => Container(
-        color: const Color(0xFF17171D),
-        alignment: Alignment.center,
-        child: Image.asset('assets/images/nexory-icon.png', width: 64, height: 64),
-      );
 }

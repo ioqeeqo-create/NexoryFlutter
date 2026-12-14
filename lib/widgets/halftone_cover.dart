@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'nexory_cover.dart';
 
 class HalftoneCover extends StatelessWidget {
   final String? url;
@@ -24,26 +25,11 @@ class HalftoneCover extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (url != null && url!.isNotEmpty)
-              Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _fallback(),
-              )
-            else
-              _fallback(),
+            NexoryCover(url: url, width: size, height: size, fit: BoxFit.cover),
             if (halftone) CustomPaint(painter: _HalftoneOverlayPainter()),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _fallback() {
-    return Container(
-      color: const Color(0xFF18181D),
-      alignment: Alignment.center,
-      child: Image.asset('assets/images/nexory-icon.png', width: size * 0.42, height: size * 0.42),
     );
   }
 }
@@ -51,11 +37,11 @@ class HalftoneCover extends StatelessWidget {
 class _HalftoneOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0x9E000000);
-    const step = 5.0;
-    for (double y = 2.5; y < size.height; y += step) {
-      for (double x = 2.5; x < size.width; x += step) {
-        canvas.drawCircle(Offset(x, y), 1.45, p);
+    final p = Paint()..color = const Color(0xA6000000);
+    const step = 5.5;
+    for (double y = 2.75; y < size.height; y += step) {
+      for (double x = 2.75; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.65, p);
       }
     }
   }

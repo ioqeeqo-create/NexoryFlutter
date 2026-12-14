@@ -28,7 +28,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadDiscover() async {
     final api = context.read<NexoryApi>();
-    final items = await api.soundCloudDiscover(limit: 12);
+    final store = context.read<NexoryStore>();
+    var items = await api.soundCloudDiscover(limit: 12);
+    if (items.isEmpty && store.yandexToken.trim().isNotEmpty) {
+      try {
+        items = await api.waveFetch(resetSession: false);
+      } catch (_) {}
+    }
     if (mounted) setState(() => _discoverTracks = items);
   }
 
@@ -214,7 +220,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 4),
                       Text(
                         _moodLabel(store.waveMood),
-                        style: TextStyle(color: muted, fontSize: 16, fontWeight: FontWeight.w500),
+                        style: TextStyle(
+                          fontFamily: 'MedeoPixel',
+                          color: muted,
+                          fontSize: 16,
+                        ),
                       ),
                     ],
                   ),

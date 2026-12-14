@@ -5,6 +5,7 @@ import '../models/track.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/nexory_cover.dart';
 import '../widgets/solar_icon.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -125,11 +126,11 @@ class _SearchScreenState extends State<SearchScreen> {
                   final active = player.currentTrack?.key == tr.key;
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    leading: ClipRRect(
+                    leading: NexoryCover(
+                      url: tr.cover,
+                      width: 48,
+                      height: 48,
                       borderRadius: BorderRadius.circular(10),
-                      child: (tr.cover != null && tr.cover!.isNotEmpty)
-                          ? Image.network(tr.cover!, width: 48, height: 48, fit: BoxFit.cover)
-                          : Container(width: 48, height: 48, color: card, child: Image.asset('assets/images/nexory-icon.png')),
                     ),
                     title: Text(
                       tr.title,
