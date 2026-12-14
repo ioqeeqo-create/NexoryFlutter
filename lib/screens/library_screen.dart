@@ -19,6 +19,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   int _tab = 0; // 0: Все, 1: Плейлисты, 2: Импорт
   String _filter = 'all'; // 'all' | 'likes' | 'playlists'
   bool _newestFirst = true;
+  String? _openedPlaylistId;
+  bool _openedLikes = false;
   final _urlCtrl = TextEditingController();
   bool _importing = false;
   String? _importStatus;
@@ -95,7 +97,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     return SafeArea(
       bottom: false,
-      child: Column(
+      child: (_openedLikes || _openedPlaylistId != null)
+          ? _buildPlaylistDetail(store, player, fg, muted, card)
+          : Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -177,7 +181,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               fg: fg,
                               muted: muted,
                               card: card,
-                              onTap: () => player.playQueue(store.likes, startIndex: 0),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _openedLikes = true);
+                              },
                             ),
                           if (showPls)
                             ...pls.map((p) => _playlistTile(
@@ -188,9 +195,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   muted: muted,
                                   card: card,
                                   onTap: () {
-                                    if (p.tracks.isNotEmpty) {
-                                      player.playQueue(p.tracks, startIndex: 0);
-                                    }
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _openedPlaylistId = p.id);
                                   },
                                   onDelete: () => store.deletePlaylist(p.id),
                                 )),
@@ -199,6 +205,140 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildPlaylistDetail(
+    NexoryStore store,
+    NexoryPlayer player,
+    Color fg,
+    Color muted,
+    Color card,
+  ) {
+    final pl = _openedLikes
+        ? null
+        : store.playlists.where((p) => p.id == _openedPlaylistId).firstOrNull;
+    final title = _openedLikes ? 'Любимые треки' : (pl?.name ?? 'Плейлист');
+    final tracks = _openedLikes ? store.likes : (pl?.tracks ?? const []);
+    final cover = tracks.isNotEmpty ? tracks.first.cover : null;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: () => setState(() {
+                  _openedLikes = false;
+                  _openedPlaylistId = null;
+                }),
+                icon: Icon(Icons.arrow_back_ios_new, color: fg, size: 20),
+              ),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 170),
+            children: [
+              Row(
+                children: [
+                  NexoryCover(
+                    url: cover,
+                    width: 84,
+                    height: 84,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 19, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 4),
+                        Text('${tracks.length} треков', style: TextStyle(color: muted, fontSize: 13.5)),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: fg,
+                                foregroundColor: fg == Colors.white ? Colors.black : Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                              ),
+                              onPressed: tracks.isEmpty ? null : () => player.playQueue(tracks, startIndex: 0),
+                              child: const Text('Слушать', style: TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: card,
+                                foregroundColor: fg,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              ),
+                              onPressed: tracks.isEmpty
+                                  ? null
+                                  : () {
+                                      final shuffled = [...tracks]..shuffle();
+                                      player.playQueue(shuffled, startIndex: 0);
+                                    },
+                              child: const Text('Перемешать'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (tracks.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 32),
+                  child: Center(child: Text('В плейлисте пока нет треков', style: TextStyle(color: muted))),
+                )
+              else
+                ...List.generate(tracks.length, (i) {
+                  final tr = tracks[i];
+                  final active = player.currentTrack?.key == tr.key;
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    leading: NexoryCover(
+                      url: tr.cover,
+                      width: 48,
+                      height: 48,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    title: Text(
+                      tr.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: active ? const Color(0xFFFF4D6D) : fg, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      tr.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 13),
+                    ),
+                    onTap: () => player.playQueue(tracks, startIndex: i),
+                  );
+                }),
+            ],
+          ),
+        ),
+      ],
     );
   }
 

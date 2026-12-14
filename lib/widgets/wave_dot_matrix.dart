@@ -117,7 +117,7 @@ class _WaveMatrixPainter extends CustomPainter {
       final orbit = 0.3 + 0.12 * math.sin(t * 0.83 + i * 2.1) + 0.07 * math.cos(t * 0.51 - i);
       final bx = orbit * math.cos(a) + 0.11 * math.sin(t * 0.66 + i * 1.7);
       final by = orbit * math.sin(a) + 0.08 * math.cos(t * 0.73 + i * 2);
-      final r = 0.295 + 0.048 * math.sin(t * 0.91 + i * 2.4) + (isPlaying ? 0.025 : 0.0);
+      final r = 0.34 + 0.05 * math.sin(t * 0.91 + i * 2.4) + (isPlaying ? 0.03 : 0.0);
       final z = 0.5 + 0.5 * math.sin(t * 0.7 + i * 2.1);
       return [bx, by, r, z];
     });
@@ -143,13 +143,13 @@ class _WaveMatrixPainter extends CustomPainter {
           final rd = math.sqrt((x - rx) * (x - rx) + (y - ry) * (y - ry));
           field += math.exp(-rd * rd * 10) * rippleStrength * 0.28;
         }
-        final scale = _smooth(0.20, 0.43, field);
+        final scale = _smooth(0.16, 0.38, field);
         if (scale < 0.02) continue;
         final shade = (1.0 - 0.15 * math.pow(depth / field, 2)).clamp(0.82, 1.0);
         final c = Color.lerp(Colors.black, dotColor, shade) ?? dotColor;
         canvas.drawCircle(
           Offset(i * step + cx, j * step + cy),
-          step * 0.42 * scale,
+          step * 0.46 * scale,
           Paint()..color = c,
         );
       }

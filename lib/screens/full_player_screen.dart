@@ -514,17 +514,22 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
     return Stack(
       fit: StackFit.expand,
       children: [
-        NexoryCover(url: track?.cover, fit: BoxFit.cover),
+        // Zoomed cover layer so bright top/center colors bleed through the bottom gradient
+        Transform.scale(
+          scale: 1.55,
+          alignment: Alignment.topCenter,
+          child: NexoryCover(url: track?.cover, fit: BoxFit.cover),
+        ),
         BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 52, sigmaY: 52),
+          filter: ImageFilter.blur(sigmaX: 54, sigmaY: 54),
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: bgMode == 'blob'
-                    ? [Colors.black.withValues(alpha: 0.35), Colors.black.withValues(alpha: 0.85)]
-                    : [Colors.black.withValues(alpha: 0.48), Colors.black.withValues(alpha: 0.90)],
+                    ? [Colors.black.withValues(alpha: 0.14), Colors.black.withValues(alpha: 0.46)]
+                    : [Colors.black.withValues(alpha: 0.20), Colors.black.withValues(alpha: 0.56)],
               ),
             ),
           ),
