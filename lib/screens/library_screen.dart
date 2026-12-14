@@ -504,53 +504,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _playlistTile({
-    required String title,
-    required String subtitle,
-    String? cover,
-    required Color fg,
-    required Color muted,
-    required Color card,
-    required VoidCallback onTap,
-    VoidCallback? onDelete,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18)),
-          child: Row(
-            children: [
-              NexoryCover(
-                url: cover,
-                width: 52,
-                height: 52,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w600)),
-                    Text(subtitle, style: TextStyle(color: muted, fontSize: 13)),
-                  ],
-                ),
-              ),
-              if (onDelete != null)
-                IconButton(
-                  onPressed: onDelete,
-                  icon: Icon(Icons.delete_outline, color: muted, size: 20),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildEmptyDuck(Color fg, Color muted) {
     return Center(
       child: Padding(
