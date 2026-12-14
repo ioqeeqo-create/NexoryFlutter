@@ -394,7 +394,7 @@ class NexoryApi {
       final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final sid = data['result']?['radioSessionId']?.toString();
       final tracks = _parseRotorBody(data, sid);
-      if (tracks.isNotEmpty) return tracks;
+      if (tracks.isNotEmpty) return _enrichYmCovers(oauth, tracks);
     } catch (_) {}
 
     // Fallback station tracks
@@ -402,7 +402,47 @@ class NexoryApi {
         .get(Uri.parse('$_ymBase/rotor/station/$_ymWaveStation/tracks'), headers: _ymHeaders(oauth))
         .timeout(const Duration(seconds: 24));
     final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    return _parseRotorStationTracks(data);
+    final fallbackTracks = _parseRotorStationTracks(data);
+    return _enrichYmCovers(oauth, fallbackTracks);
+  }
+
+  Future<List<Track>> _enrichYmCovers(String oauth, List<Track> tracks) async {
+    final missingIds = tracks
+        .where((t) => (t.cover == null || t.cover!.isEmpty) && t.id.isNotEmpty)
+        .map((t) => t.id)
+        .toList();
+    if (missingIds.isEmpty) return tracks;
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$_ymBase/tracks'),
+            headers: {
+              ..._ymHeaders(oauth),
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: {'track-ids': missingIds.join(',')},
+          )
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return tracks;
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final list = data['result'] as List? ?? [];
+      final coverMap = <String, String>{};
+      for (final item in list) {
+        if (item is! Map) continue;
+        final id = (item['id'] ?? '').toString().split(':').first;
+        final c = _ymCover(item, size: 300);
+        if (id.isNotEmpty && c != null) coverMap[id] = c;
+      }
+      if (coverMap.isEmpty) return tracks;
+      return tracks.map((t) {
+        if ((t.cover == null || t.cover!.isEmpty) && coverMap.containsKey(t.id)) {
+          return t.copyWith(cover: coverMap[t.id]);
+        }
+        return t;
+      }).toList();
+    } catch (_) {
+      return tracks;
+    }
   }
 
   List<Track> _parseRotorBody(Map<String, dynamic> data, String? sessionId) {
@@ -417,11 +457,11 @@ class NexoryApi {
       if (t == null) continue;
       final artists = (t['artists'] as List? ?? []).map((a) => a['name']?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
       tracks.add(Track(
-        id: t['id'].toString(),
+        id: t['id'].toString().split(':').first,
         source: 'yandex',
         title: (t['title'] ?? 'Без названия').toString(),
         artist: artists.isEmpty ? '—' : artists,
-        cover: _ymCover(t, size: 500),
+        cover: _ymCover(t, size: 300),
         durationMs: (t['durationMs'] as num?)?.toInt(),
         batchId: batchId,
         radioSessionId: sessionId ?? r['radioSessionId']?.toString(),
@@ -441,13 +481,12 @@ class NexoryApi {
     return seq.whereType<Map>().map((item) {
       final t = item['track'] as Map? ?? {};
       final artists = (t['artists'] as List? ?? []).map((a) => a['name']?.toString() ?? '').where((s) => s.isNotEmpty).join(', ');
-      final coverUri = t['coverUri']?.toString();
       return Track(
-        id: (t['id'] ?? '').toString(),
+        id: (t['id'] ?? '').toString().split(':').first,
         source: 'yandex',
         title: (t['title'] ?? 'Без названия').toString(),
         artist: artists.isEmpty ? '—' : artists,
-        cover: coverUri != null ? (coverUri.startsWith('http') ? coverUri.replaceAll('%%', '500x500') : 'https://${coverUri.replaceAll('%%', '500x500')}') : null,
+        cover: _ymCover(t, size: 300),
         durationMs: (t['durationMs'] as num?)?.toInt(),
         batchId: batchId,
       );

@@ -170,38 +170,151 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ? _buildImportTab(fg, muted, card)
                 : (!hasAny
                     ? _buildEmptyDuck(fg, muted)
-                    : ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 170),
-                        children: [
-                          if (showLikes && store.likes.isNotEmpty)
-                            _playlistTile(
-                              title: 'Любимые треки',
-                              subtitle: '${store.likes.length} треков',
-                              cover: store.likes.first.cover,
-                              fg: fg,
-                              muted: muted,
-                              card: card,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _openedLikes = true);
-                              },
+                    : _buildPlaylistGrid(store, pls, showLikes, showPls, fg, muted, card)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlaylistGrid(
+    NexoryStore store,
+    List<dynamic> pls,
+    bool showLikes,
+    bool showPls,
+    Color fg,
+    Color muted,
+    Color card,
+  ) {
+    final items = <Widget>[];
+    if (showLikes && store.likes.isNotEmpty) {
+      items.add(_playlistCard(
+        title: 'Любимые треки',
+        subtitle: '${store.likes.length} треков',
+        covers: store.likes.map((t) => t.cover).whereType<String>().toSet().take(4).toList(),
+        isLikes: true,
+        fg: fg,
+        muted: muted,
+        card: card,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _openedLikes = true);
+        },
+      ));
+    }
+    if (showPls) {
+      for (final p in pls) {
+        final covers = (p.tracks as List)
+            .map((t) => t.cover as String?)
+            .whereType<String>()
+            .toSet()
+            .take(4)
+            .toList();
+        items.add(_playlistCard(
+          title: p.name,
+          subtitle: '${p.tracks.length} треков',
+          covers: covers,
+          fg: fg,
+          muted: muted,
+          card: card,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _openedPlaylistId = p.id);
+          },
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            showModalBottomSheet(
+              context: context,
+              backgroundColor: const Color(0xFF15151A),
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+              builder: (ctx) => SafeArea(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      title: Text('Удалить «${p.name}»', style: const TextStyle(color: Colors.redAccent)),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        store.deletePlaylist(p.id);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ));
+      }
+    }
+
+    return GridView.count(
+      crossAxisCount: 2,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 170),
+      crossAxisSpacing: 14,
+      mainAxisSpacing: 16,
+      childAspectRatio: 0.78,
+      children: items,
+    );
+  }
+
+  Widget _playlistCard({
+    required String title,
+    required String subtitle,
+    required List<String> covers,
+    bool isLikes = false,
+    required Color fg,
+    required Color muted,
+    required Color card,
+    required VoidCallback onTap,
+    VoidCallback? onLongPress,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                color: card,
+                child: covers.length >= 4
+                    ? GridView.count(
+                        crossAxisCount: 2,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: covers
+                            .take(4)
+                            .map((c) => NexoryCover(url: c, fit: BoxFit.cover))
+                            .toList(),
+                      )
+                    : (covers.isNotEmpty
+                        ? NexoryCover(url: covers.first, fit: BoxFit.cover)
+                        : Center(
+                            child: Icon(
+                              isLikes ? Icons.favorite : Icons.music_note_rounded,
+                              color: fg.withValues(alpha: 0.4),
+                              size: 42,
                             ),
-                          if (showPls)
-                            ...pls.map((p) => _playlistTile(
-                                  title: p.name,
-                                  subtitle: '${p.tracks.length} треков',
-                                  cover: p.tracks.isNotEmpty ? p.tracks.first.cover : null,
-                                  fg: fg,
-                                  muted: muted,
-                                  card: card,
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    setState(() => _openedPlaylistId = p.id);
-                                  },
-                                  onDelete: () => store.deletePlaylist(p.id),
-                                )),
-                        ],
-                      )),
+                          )),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 12),
           ),
         ],
       ),
