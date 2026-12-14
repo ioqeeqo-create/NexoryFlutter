@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
 import 'package:provider/provider.dart';
-import '../models/track.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
