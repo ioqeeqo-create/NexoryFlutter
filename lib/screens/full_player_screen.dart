@@ -603,6 +603,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
   }
 
   Widget _buildLyricsView(NexoryPlayer player) {
+    final store = context.read<NexoryStore>();
     final lyr = player.lyrics;
     if (!lyr.ok) {
       return const Center(
@@ -616,7 +617,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!_lyricsScroll.hasClients) return;
           final max = _lyricsScroll.position.maxScrollExtent;
-          final target = (activeIdx * 52.0 - 110.0).clamp(0.0, max);
+          final target = (activeIdx * 54.0 - 110.0).clamp(0.0, max);
           _lyricsScroll.animateTo(
             target,
             duration: const Duration(milliseconds: 420),
@@ -632,6 +633,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
           final line = lyr.synced[i];
           final active = i == activeIdx;
           final passed = activeIdx >= 0 && i < activeIdx;
+          final dist = activeIdx < 0 ? 1 : (i - activeIdx).abs();
+          final blurSigma = active ? 0.0 : (dist == 1 ? 0.8 : (dist == 2 ? 1.8 : 2.8));
           return GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();
@@ -640,27 +643,28 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 9),
               child: AnimatedScale(
-                scale: active ? 1.04 : 0.97,
+                scale: active ? 1.03 : 0.94,
                 alignment: Alignment.centerLeft,
                 duration: const Duration(milliseconds: 300),
                 curve: Curves.easeOutCubic,
                 child: AnimatedOpacity(
-                  opacity: active ? 1.0 : (passed ? 0.42 : 0.30),
+                  opacity: active ? 1.0 : (passed ? 0.42 : (dist == 1 ? 0.48 : 0.26)),
                   duration: const Duration(milliseconds: 300),
-                  child: AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOutCubic,
-                    style: TextStyle(
-                      fontFamily: 'MedeoSans',
-                      color: Colors.white,
-                      fontSize: active ? 23 : 18,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      height: 1.28,
-                      shadows: active
-                          ? const [Shadow(color: Color(0x66FFFFFF), blurRadius: 14)]
-                          : null,
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                    child: Text(
+                      line.text,
+                      style: TextStyle(
+                        fontFamily: store.fontFamily,
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        height: 1.30,
+                        shadows: active
+                            ? const [Shadow(color: Color(0x55FFFFFF), blurRadius: 16)]
+                            : null,
+                      ),
                     ),
-                    child: Text(line.text),
                   ),
                 ),
               ),

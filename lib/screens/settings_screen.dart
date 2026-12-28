@@ -18,6 +18,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double _subDragX = 0;
   bool _subDragging = false;
 
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
   final _ymCtrl = TextEditingController();
   final _vkCtrl = TextEditingController();
   final _scCtrl = TextEditingController();
@@ -38,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     _ymCtrl.dispose();
     _vkCtrl.dispose();
     _scCtrl.dispose();
@@ -79,12 +82,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final vkOk = store.vkToken.trim().isNotEmpty;
     final scOk = store.scClientId.trim().isNotEmpty;
 
+    final q = _searchQuery.trim().toLowerCase();
+    bool match(String kw) => q.isEmpty || kw.toLowerCase().contains(q);
+    final showAppearance = match('внешний вид тема шрифт размер стекло светлая тёмная amoled розовая roboto minecraft medeo');
+    final showPlayer = match('плеер обложка фон ползунок волна пластинка караоке текст перемотка');
+    final showMini = match('мини плеер мини-плеер капсула минимализм стандартный');
+    final showServices = match('сервисы токены яндекс vk soundcloud gateway api вход');
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 175),
       children: [
         Text('Настройки', style: TextStyle(color: fg, fontSize: 30, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+
+        // Quick Search across all settings
+        Container(
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: fg.withValues(alpha: 0.07)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, color: muted, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  style: TextStyle(color: fg, fontSize: 14.5),
+                  decoration: InputDecoration(
+                    hintText: 'Найти настройку (шрифт, волна, токен...)',
+                    hintStyle: TextStyle(color: muted, fontSize: 14),
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              if (_searchQuery.isNotEmpty)
+                GestureDetector(
+                  onTap: () {
+                    _searchCtrl.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                  child: Icon(Icons.close_rounded, color: muted, size: 18),
+                ),
+            ],
+          ),
+        ),
         const SizedBox(height: 14),
 
+        if (q.isEmpty) ...[
         // Profile / Stats Card
         Container(
           padding: const EdgeInsets.all(16),
@@ -127,53 +177,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 20),
+        ],
 
-        _sectionLabel('ИНТЕРФЕЙС', muted),
-        const SizedBox(height: 8),
-        _navRow(
-          icon: Icons.palette_rounded,
-          iconBg: const Color(0xFF7C3AED),
-          title: 'Внешний вид',
-          sub: '${_themeName(store.themePreset)} · ${store.fontFamily}',
-          card: card,
-          fg: fg,
-          muted: muted,
-          onTap: () => setState(() => _subPage = 'appearance'),
-        ),
-        _navRow(
-          icon: Icons.graphic_eq_rounded,
-          iconBg: const Color(0xFFE11D48),
-          title: 'Плеер',
-          sub: '${_fpModeName(store.fpDisplayMode)} · ${_seekName(store.seekbarStyle)}',
-          card: card,
-          fg: fg,
-          muted: muted,
-          onTap: () => setState(() => _subPage = 'player'),
-        ),
-        _navRow(
-          icon: Icons.dock_rounded,
-          iconBg: const Color(0xFF0284C7),
-          title: 'Мини-плеер',
-          sub: _miniName(store.miniPlayerStyle),
-          card: card,
-          fg: fg,
-          muted: muted,
-          onTap: () => setState(() => _subPage = 'mini'),
-        ),
-        const SizedBox(height: 14),
-
-        _sectionLabel('ПОДКЛЮЧЕНИЕ', muted),
-        const SizedBox(height: 8),
-        _navRow(
-          icon: Icons.key_rounded,
-          iconBg: const Color(0xFF059669),
-          title: 'Сервисы и токены',
-          sub: 'Яндекс, VK, SoundCloud, Gateway',
-          card: card,
-          fg: fg,
-          muted: muted,
-          onTap: () => setState(() => _subPage = 'services'),
-        ),
+        if (showAppearance || showPlayer || showMini) ...[
+          _sectionLabel('ИНТЕРФЕЙС', muted),
+          const SizedBox(height: 8),
+        ],
+        if (showAppearance)
+          _navRow(
+            icon: Icons.palette_rounded,
+            iconBg: const Color(0xFF7C3AED),
+            title: 'Внешний вид',
+            sub: '${_themeName(store.themePreset)} · ${store.fontFamily}',
+            card: card,
+            fg: fg,
+            muted: muted,
+            onTap: () => setState(() => _subPage = 'appearance'),
+          ),
+        if (showPlayer)
+          _navRow(
+            icon: Icons.graphic_eq_rounded,
+            iconBg: const Color(0xFFE11D48),
+            title: 'Плеер и караоке',
+            sub: '${_fpModeName(store.fpDisplayMode)} · ${_seekName(store.seekbarStyle)}',
+            card: card,
+            fg: fg,
+            muted: muted,
+            onTap: () => setState(() => _subPage = 'player'),
+          ),
+        if (showMini)
+          _navRow(
+            icon: Icons.dock_rounded,
+            iconBg: const Color(0xFF0284C7),
+            title: 'Мини-плеер',
+            sub: _miniName(store.miniPlayerStyle),
+            card: card,
+            fg: fg,
+            muted: muted,
+            onTap: () => setState(() => _subPage = 'mini'),
+          ),
+        if (showServices) ...[
+          const SizedBox(height: 14),
+          _sectionLabel('ПОДКЛЮЧЕНИЕ', muted),
+          const SizedBox(height: 8),
+          _navRow(
+            icon: Icons.key_rounded,
+            iconBg: const Color(0xFF059669),
+            title: 'Сервисы и токены',
+            sub: 'Яндекс, VK, SoundCloud, Gateway',
+            card: card,
+            fg: fg,
+            muted: muted,
+            onTap: () => setState(() => _subPage = 'services'),
+          ),
+        ],
+        if (!showAppearance && !showPlayer && !showMini && !showServices)
+          Padding(
+            padding: const EdgeInsets.only(top: 32),
+            child: Center(
+              child: Text('Ничего не найдено по запросу «$_searchQuery»', style: TextStyle(color: muted, fontSize: 14)),
+            ),
+          ),
       ],
     );
   }
@@ -345,8 +409,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
     const fonts = [
       ('MedeoSans', 'Medeo Sans'),
+      ('RobotoFlex', 'Roboto Flex'),
       ('MedeoMono', 'Medeo Mono'),
       ('MedeoPixel', 'Medeo Pixel'),
+      ('MinecraftRus', 'Minecraft'),
     ];
     const scales = [0.9, 1.0, 1.1, 1.2];
 
@@ -424,32 +490,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _sectionLabel('ШРИФТ И РАЗМЕР', muted),
       const SizedBox(height: 10),
       Container(
-        padding: const EdgeInsets.all(6),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(18)),
-        child: Row(
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: fonts.map((f) {
             final active = store.fontFamily == f.$1;
-            return Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  store.update(() => store.fontFamily = f.$1);
-                },
-                child: Container(
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: active ? fg : Colors.transparent,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Text(
-                    f.$2.replaceFirst('Medeo ', ''),
-                    style: TextStyle(
-                      fontFamily: f.$1,
-                      color: active ? (fg == Colors.white ? Colors.black : Colors.white) : fg,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+            return GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.fontFamily = f.$1);
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: active ? fg : fg.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Text(
+                  f.$2,
+                  style: TextStyle(
+                    fontFamily: f.$1,
+                    color: active ? (fg == Colors.white ? Colors.black : Colors.white) : fg,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
