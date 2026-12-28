@@ -26,6 +26,7 @@ class NexoryPlayer extends ChangeNotifier {
   LyricsResult lyrics = const LyricsResult();
 
   Timer? _statTimer;
+  bool _waveAppending = false;
 
   NexoryPlayer({required this.store, required this.api}) {
     _initAudio();
@@ -83,8 +84,13 @@ class NexoryPlayer extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
-      final tracks = await api.waveFetch(resetSession: resetSession);
+      final exclude = <String>{
+        ...queue.map((t) => t.id),
+        ...store.recent.take(20).map((t) => t.id),
+      };
+      final tracks = await api.waveFetch(resetSession: resetSession, excludeIds: exclude);
       if (tracks.isEmpty) throw Exception('Волна не вернула треки');
+      unawaited(api.waveFeedback('radioStarted'));
       await playQueue(tracks, startIndex: 0, wave: true);
     } catch (e) {
       errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -105,6 +111,12 @@ class NexoryPlayer extends ChangeNotifier {
       final url = await api.resolveTrackUrl(track);
       await _audio.setUrl(url);
       store.pushRecent(track);
+      if (isWaveMode) {
+        unawaited(api.waveFeedback('trackStarted', trackId: track.id));
+        if (queue.length - currentIndex <= 3) {
+          unawaited(_appendWaveTracks());
+        }
+      }
       unawaited(_loadLyricsFor(track));
       await _audio.play();
     } catch (e) {
@@ -139,18 +151,28 @@ class NexoryPlayer extends ChangeNotifier {
     await _audio.seek(to);
   }
 
-  Future<void> next() async {
+  Future<void> next({bool fromCompleted = false}) async {
     if (queue.isEmpty) return;
+    final prev = currentTrack;
+    if (isWaveMode && prev != null) {
+      final playedSec = position.inMilliseconds / 1000.0;
+      final durSec = duration.inMilliseconds / 1000.0;
+      final ev = (fromCompleted || (durSec > 0 && playedSec >= durSec * 0.75)) ? 'trackFinished' : 'skip';
+      unawaited(api.waveFeedback(ev, trackId: prev.id, totalPlayedSeconds: playedSec));
+    }
     if (shuffle && queue.length > 1) {
-      currentIndex = Random().nextInt(queue.length);
+      int pick;
+      do {
+        pick = Random().nextInt(queue.length);
+      } while (pick == currentIndex);
+      currentIndex = pick;
       await _playCurrent();
       return;
     }
     if (currentIndex + 1 < queue.length) {
       currentIndex++;
       await _playCurrent();
-      // Prefetch more wave tracks when near end
-      if (isWaveMode && queue.length - currentIndex <= 2) {
+      if (isWaveMode && queue.length - currentIndex <= 3) {
         unawaited(_appendWaveTracks());
       }
     } else if (isWaveMode) {
@@ -166,8 +188,14 @@ class NexoryPlayer extends ChangeNotifier {
   }
 
   Future<void> _appendWaveTracks() async {
+    if (_waveAppending) return;
+    _waveAppending = true;
     try {
-      final more = await api.waveFetch(resetSession: false);
+      final exclude = <String>{
+        ...queue.map((t) => t.id),
+        ...store.recent.take(25).map((t) => t.id),
+      };
+      final more = await api.waveFetch(resetSession: false, excludeIds: exclude);
       if (more.isNotEmpty) {
         final keys = queue.map((t) => t.key).toSet();
         final fresh = more.where((t) => !keys.contains(t.key)).toList();
@@ -176,7 +204,10 @@ class NexoryPlayer extends ChangeNotifier {
           notifyListeners();
         }
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _waveAppending = false;
+    }
   }
 
   Future<void> prev() async {
@@ -197,7 +228,7 @@ class NexoryPlayer extends ChangeNotifier {
       seek(Duration.zero);
       _audio.play();
     } else {
-      next();
+      next(fromCompleted: true);
     }
   }
 

@@ -347,63 +347,174 @@ class NexoryApi {
     }
   }
 
-  Future<List<Track>> waveFetch({bool resetSession = false}) async {
+  final List<String> _waveQueueIds = [];
+  final List<String> _waveSeenOrder = [];
+  String? _waveBatchId;
+  String _waveSettingsSig = '';
+
+  void _rememberWaveId(String id) {
+    final clean = id.split(':').first.trim();
+    if (clean.isEmpty) return;
+    if (!_waveQueueIds.contains(clean)) {
+      _waveQueueIds.add(clean);
+      if (_waveQueueIds.length > 60) {
+        _waveQueueIds.removeRange(0, _waveQueueIds.length - 60);
+      }
+    }
+    _waveSeenOrder.remove(clean);
+    _waveSeenOrder.add(clean);
+    if (_waveSeenOrder.length > 160) {
+      _waveSeenOrder.removeRange(0, _waveSeenOrder.length - 160);
+    }
+  }
+
+  Future<void> waveFeedback(String type, {String? trackId, double totalPlayedSeconds = 0}) async {
+    final sid = store.radioSessionId;
+    if (sid == null || sid.isEmpty) return;
+    final oauth = _cleanYmToken(store.yandexToken);
+    if (oauth.isEmpty) return;
+    try {
+      final event = <String, dynamic>{
+        'type': type,
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+      };
+      if (trackId != null && trackId.isNotEmpty) {
+        event['trackId'] = trackId.split(':').first;
+      }
+      if (totalPlayedSeconds > 0) {
+        event['totalPlayedSeconds'] = double.parse(totalPlayedSeconds.toStringAsFixed(1));
+      }
+      final payload = <String, dynamic>{
+        'event': event,
+        if (_waveBatchId != null && _waveBatchId!.isNotEmpty) 'batchId': _waveBatchId,
+      };
+      await http
+          .post(
+            Uri.parse('$_ymBase/rotor/session/${Uri.encodeComponent(sid)}/feedback'),
+            headers: _ymRotorHeaders(oauth),
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {}
+  }
+
+  Future<List<Track>> waveFetch({bool resetSession = false, Set<String> excludeIds = const {}}) async {
     final oauth = _cleanYmToken(store.yandexToken);
     if (oauth.isEmpty) throw Exception('Нужен токен Яндекса в настройках');
 
     final mode = store.waveMood;
     final div = store.waveDiversity;
+    final sig = '$mode|$div';
+    final effectiveReset = resetSession || (_waveSettingsSig.isNotEmpty && _waveSettingsSig != sig);
 
-    if (!resetSession && (store.radioSessionId ?? '').isNotEmpty) {
-      try {
-        final sid = store.radioSessionId!;
-        final res = await http
-            .post(
-              Uri.parse('$_ymBase/rotor/session/${Uri.encodeComponent(sid)}/tracks'),
-              headers: _ymRotorHeaders(oauth),
-              body: jsonEncode({
-                'queue': (store.batchAnchorId ?? '').isNotEmpty ? [store.batchAnchorId] : [],
-              }),
-            )
-            .timeout(const Duration(seconds: 24));
-        final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-        final parsed = _parseRotorBody(data, sid);
-        if (parsed.isNotEmpty) return parsed;
-      } catch (_) {}
-    }
-
-    final moodEnergy = _mapMoodEnergy(mode);
-    final seeds = moodEnergy == 'all' ? [_ymWaveStation] : [_ymWaveStation, 'mood:$moodEnergy'];
-    final body = <String, dynamic>{
-      'seeds': seeds,
-      'includeTracksInResponse': true,
-      'includeWaveModel': true,
-      'interactive': true,
-      if (moodEnergy != 'all' || div != 'default')
-        'waveSettings': {
-          'moodEnergy': moodEnergy,
-          'diversity': div == 'default' ? 'default' : div,
-          'language': 'any',
-        },
+    final excludeSet = <String>{
+      ..._waveSeenOrder,
+      ...excludeIds.map((e) => e.split(':').first),
     };
 
-    try {
+    Future<List<Track>> fetchSessionNext(String sid) async {
+      final tail = _waveQueueIds.length > 30
+          ? _waveQueueIds.sublist(_waveQueueIds.length - 30)
+          : List<String>.from(_waveQueueIds);
+      final res = await http
+          .post(
+            Uri.parse('$_ymBase/rotor/session/${Uri.encodeComponent(sid)}/tracks'),
+            headers: _ymRotorHeaders(oauth),
+            body: jsonEncode({'queue': tail}),
+          )
+          .timeout(const Duration(seconds: 20));
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final b = data['result']?['batchId']?.toString();
+      if (b != null && b.isNotEmpty) _waveBatchId = b;
+      return _parseRotorBody(data, sid);
+    }
+
+    Future<List<Track>> createNewSession() async {
+      final moodEnergy = _mapMoodEnergy(mode);
+      final seeds = moodEnergy == 'all' ? [_ymWaveStation] : [_ymWaveStation, 'mood:$moodEnergy'];
+      final body = <String, dynamic>{
+        'seeds': seeds,
+        'includeTracksInResponse': true,
+        'includeWaveModel': true,
+        'interactive': true,
+        if (moodEnergy != 'all' || div != 'default')
+          'waveSettings': {
+            'moodEnergy': moodEnergy,
+            'diversity': div == 'default' ? 'default' : div,
+            'language': 'any',
+          },
+      };
       final res = await http
           .post(Uri.parse('$_ymBase/rotor/session/new'), headers: _ymRotorHeaders(oauth), body: jsonEncode(body))
           .timeout(const Duration(seconds: 24));
       final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
       final sid = data['result']?['radioSessionId']?.toString();
-      final tracks = _parseRotorBody(data, sid);
-      if (tracks.isNotEmpty) return _enrichYmCovers(oauth, tracks);
-    } catch (_) {}
+      _waveBatchId = data['result']?['batchId']?.toString();
+      _waveSettingsSig = sig;
+      _waveQueueIds.clear();
+      return _parseRotorBody(data, sid);
+    }
 
-    // Fallback station tracks
-    final res = await http
-        .get(Uri.parse('$_ymBase/rotor/station/$_ymWaveStation/tracks'), headers: _ymHeaders(oauth))
-        .timeout(const Duration(seconds: 24));
-    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-    final fallbackTracks = _parseRotorStationTracks(data);
-    return _enrichYmCovers(oauth, fallbackTracks);
+    List<Track> rawTracks = [];
+    if (!effectiveReset && (store.radioSessionId ?? '').isNotEmpty) {
+      try {
+        rawTracks = await fetchSessionNext(store.radioSessionId!);
+      } catch (_) {}
+    }
+
+    if (rawTracks.isEmpty) {
+      try {
+        rawTracks = await createNewSession();
+      } catch (_) {}
+    }
+
+    if (rawTracks.isEmpty) {
+      final res = await http
+          .get(Uri.parse('$_ymBase/rotor/station/$_ymWaveStation/tracks'), headers: _ymHeaders(oauth))
+          .timeout(const Duration(seconds: 24));
+      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      rawTracks = _parseRotorStationTracks(data);
+    }
+
+    final collected = <Track>[];
+    final localSeen = <String>{};
+    void acceptBatch(List<Track> batch) {
+      for (final t in batch) {
+        final cid = t.id.split(':').first;
+        if (cid.isEmpty) continue;
+        if (!_waveQueueIds.contains(cid)) _waveQueueIds.add(cid);
+        if (localSeen.contains(cid) || excludeSet.contains(cid)) continue;
+        localSeen.add(cid);
+        collected.add(t);
+      }
+    }
+
+    acceptBatch(rawTracks);
+
+    // Pull up to 2 extra batches from the same session if Yandex returned mostly duplicates
+    final sid = store.radioSessionId;
+    if (sid != null && sid.isNotEmpty) {
+      for (int attempt = 0; attempt < 2 && collected.length < 4; attempt++) {
+        try {
+          final extra = await fetchSessionNext(sid);
+          if (extra.isEmpty) break;
+          acceptBatch(extra);
+        } catch (_) {
+          break;
+        }
+      }
+    }
+
+    final finalTracks = collected.isNotEmpty
+        ? collected
+        : rawTracks.fold<List<Track>>([], (acc, t) {
+            if (!acc.any((x) => x.id == t.id)) acc.add(t);
+            return acc;
+          });
+    for (final t in finalTracks) {
+      _rememberWaveId(t.id);
+    }
+    return _enrichYmCovers(oauth, finalTracks);
   }
 
   Future<List<Track>> _enrichYmCovers(String oauth, List<Track> tracks) async {
