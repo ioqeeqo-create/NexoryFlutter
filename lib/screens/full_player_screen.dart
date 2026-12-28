@@ -45,6 +45,94 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
     return '$m:$s';
   }
 
+  void _openSleepSheet(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF131317),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) {
+        return Consumer<NexoryPlayer>(
+          builder: (ctx, p, _) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        const Text('Таймер сна', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+                        const Spacer(),
+                        if (p.sleepMode != 'off')
+                          TextButton(
+                            onPressed: () {
+                              p.cancelSleepTimer();
+                              Navigator.pop(ctx);
+                            },
+                            child: const Text('Выключить', style: TextStyle(color: Color(0xFFF87171))),
+                          ),
+                      ],
+                    ),
+                    Text(
+                      p.sleepMode == 'off'
+                          ? 'Плавное затухание громкости за 10 секунд до паузы'
+                          : 'Активен: ${p.sleepLabel}',
+                      style: const TextStyle(color: Colors.white60, fontSize: 13),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final mins in [10, 15, 30, 45, 60])
+                          ChoiceChip(
+                            label: Text('$mins мин'),
+                            selected: false,
+                            backgroundColor: const Color(0xFF1E1E24),
+                            labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              p.setSleepTimerMinutes(mins);
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                        ChoiceChip(
+                          label: const Text('После трека'),
+                          selected: p.sleepMode == 'end_of_track',
+                          selectedColor: Colors.white,
+                          backgroundColor: const Color(0xFF1E1E24),
+                          labelStyle: TextStyle(
+                            color: p.sleepMode == 'end_of_track' ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            p.setSleepEndOfTrack();
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _openPlayerOptions(BuildContext context) {
     HapticFeedback.mediumImpact();
     showModalBottomSheet(
@@ -265,9 +353,48 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with SingleTickerPr
                           ],
                         ),
                       ),
-                      IconButton(
-                        onPressed: () => _openPlayerOptions(context),
-                        icon: const Icon(Icons.more_vert, color: Colors.white, size: 24),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: () => _openSleepSheet(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: player.sleepMode != 'off'
+                                    ? const Color(0x448B5CF6)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.bedtime_rounded,
+                                    color: player.sleepMode != 'off' ? const Color(0xFFC4B5FD) : Colors.white70,
+                                    size: 20,
+                                  ),
+                                  if (player.sleepLabel.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      player.sleepLabel,
+                                      style: const TextStyle(
+                                        fontFamily: 'MedeoMono',
+                                        color: Color(0xFFC4B5FD),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _openPlayerOptions(context),
+                            icon: const Icon(Icons.more_vert, color: Colors.white, size: 24),
+                          ),
+                        ],
                       ),
                     ],
                   ),

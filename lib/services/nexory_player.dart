@@ -26,7 +26,71 @@ class NexoryPlayer extends ChangeNotifier {
   LyricsResult lyrics = const LyricsResult();
 
   Timer? _statTimer;
+  Timer? _sleepTimer;
+  String sleepMode = 'off'; // 'off' | 'timer' | 'end_of_track'
+  DateTime? _sleepEndAt;
   bool _waveAppending = false;
+
+  String get sleepLabel {
+    if (sleepMode == 'end_of_track') return '1 трек';
+    if (sleepMode == 'timer' && _sleepEndAt != null) {
+      final rem = _sleepEndAt!.difference(DateTime.now()).inSeconds;
+      if (rem <= 0) return '';
+      final m = rem ~/ 60;
+      final s = (rem % 60).toString().padLeft(2, '0');
+      return '$m:$s';
+    }
+    return '';
+  }
+
+  void setSleepTimerMinutes(int minutes) {
+    cancelSleepTimer(notify: false);
+    if (minutes <= 0) {
+      notifyListeners();
+      return;
+    }
+    sleepMode = 'timer';
+    _sleepEndAt = DateTime.now().add(Duration(minutes: minutes));
+    _sleepTimer = Timer.periodic(const Duration(milliseconds: 400), (_) async {
+      if (_sleepEndAt == null) return;
+      final remMs = _sleepEndAt!.difference(DateTime.now()).inMilliseconds;
+      if (remMs <= 0) {
+        await _finishSleepTimer();
+        return;
+      }
+      if (remMs <= 10000 && _audio.playing) {
+        final vol = (remMs / 10000.0).clamp(0.02, 1.0);
+        unawaited(_audio.setVolume(vol));
+      }
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void setSleepEndOfTrack() {
+    cancelSleepTimer(notify: false);
+    sleepMode = 'end_of_track';
+    notifyListeners();
+  }
+
+  void cancelSleepTimer({bool notify = true}) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepMode = 'off';
+    _sleepEndAt = null;
+    unawaited(_audio.setVolume(1.0));
+    if (notify) notifyListeners();
+  }
+
+  Future<void> _finishSleepTimer() async {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepMode = 'off';
+    _sleepEndAt = null;
+    await _audio.pause();
+    await _audio.setVolume(1.0);
+    notifyListeners();
+  }
 
   NexoryPlayer({required this.store, required this.api}) {
     _initAudio();
@@ -224,6 +288,10 @@ class NexoryPlayer extends ChangeNotifier {
   }
 
   void _handleTrackCompleted() {
+    if (sleepMode == 'end_of_track') {
+      unawaited(_finishSleepTimer());
+      return;
+    }
     if (loopMode == LoopMode.one) {
       seek(Duration.zero);
       _audio.play();
@@ -265,6 +333,7 @@ class NexoryPlayer extends ChangeNotifier {
   @override
   void dispose() {
     _statTimer?.cancel();
+    _sleepTimer?.cancel();
     _audio.dispose();
     super.dispose();
   }

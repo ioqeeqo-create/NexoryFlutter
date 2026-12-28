@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/nexory_api.dart';
+import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -135,8 +136,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 14),
 
         if (q.isEmpty) ...[
-        // Profile / Stats Card
-        Container(
+        // Profile / Stats Card (tap to open "Итоги Nexory")
+        GestureDetector(
+          onTap: () => _openStatsSheet(context, store, fg, muted, card),
+          child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: card,
@@ -161,19 +164,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 12),
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        _statusDot('Яндекс', ymOk, fg),
-                        const SizedBox(width: 10),
-                        _statusDot('VK', vkOk, fg),
-                        const SizedBox(width: 10),
-                        _statusDot('SC', scOk, fg),
-                      ],
-                    ),
-                  ],
+                      Row(
+                        children: [
+                          _statusDot('Яндекс', ymOk, fg),
+                          const SizedBox(width: 10),
+                          _statusDot('VK', vkOk, fg),
+                          const SizedBox(width: 10),
+                          _statusDot('SC', scOk, fg),
+                          const Spacer(),
+                          Text('Итоги ›', style: TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),
@@ -239,6 +245,138 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  void _openStatsSheet(BuildContext context, NexoryStore store, Color fg, Color muted, Color card) {
+    HapticFeedback.mediumImpact();
+    final hrs = store.listenSeconds ~/ 3600;
+    final mins = (store.listenSeconds % 3600) ~/ 60;
+    final timeStr = hrs > 0 ? '$hrs ч $mins м' : '$mins мин';
+
+    final artistCounts = <String, int>{};
+    for (final t in [...store.recent, ...store.likes]) {
+      final a = t.artist.split(',').first.trim();
+      if (a.isEmpty || a == '—') continue;
+      artistCounts[a] = (artistCounts[a] ?? 0) + 1;
+    }
+    final topArtists = artistCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final top5 = topArtists.take(5).toList();
+    final maxCnt = top5.isEmpty ? 1 : top5.first.value;
+
+    final recentKeys = store.recent.take(15).map((t) => t.key).toSet();
+    final forgotten = store.likes.where((t) => !recentKeys.contains(t.key)).take(5).toList();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: store.isLight ? const Color(0xFFF5F5F7) : const Color(0xFF111116),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(color: fg.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(99)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Итоги Nexory', style: TextStyle(color: fg, fontSize: 22, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('Локальная статистика прослушиваний', style: TextStyle(color: muted, fontSize: 13)),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(child: _statBox(timeStr, 'В эфире', card, fg, muted)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _statBox('${store.listenTrackCount}', 'Треков', card, fg, muted)),
+                      const SizedBox(width: 8),
+                      Expanded(child: _statBox('${store.likes.length}', 'Любимых', card, fg, muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  if (top5.isNotEmpty) ...[
+                    Text('ТОП ИСПОЛНИТЕЛЕЙ', style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 11.5, letterSpacing: 0.8)),
+                    const SizedBox(height: 10),
+                    for (final e in top5) ...[
+                      Row(
+                        children: [
+                          Expanded(child: Text(e.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w600))),
+                          Text('${e.value}', style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 12)),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          value: e.value / maxCnt,
+                          minHeight: 6,
+                          backgroundColor: fg.withValues(alpha: 0.08),
+                          color: fg,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
+                  if (forgotten.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Text('ЗАБЫТЫЕ ЛЮБИМЫЕ', style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 11.5, letterSpacing: 0.8)),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () {
+                            context.read<NexoryPlayer>().playQueue(forgotten, startIndex: 0);
+                            Navigator.pop(ctx);
+                          },
+                          child: Text('▶ Вспомнить', style: TextStyle(color: fg, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+                    for (final t in forgotten)
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+                        subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12)),
+                        onTap: () {
+                          context.read<NexoryPlayer>().playQueue(forgotten, startIndex: forgotten.indexOf(t));
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _statBox(String val, String lbl, Color card, Color fg, Color muted) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(
+        color: card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: fg.withValues(alpha: 0.06)),
+      ),
+      child: Column(
+        children: [
+          Text(val, style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(lbl, style: TextStyle(color: muted, fontSize: 11.5)),
+        ],
+      ),
     );
   }
 
