@@ -51,3 +51,13 @@ flutter:
       fonts:
         - asset: assets/fonts/MedeoPixel-Regular.ttf
           weight: 400
+    - family: RobotoFlex
+      fonts:
+        - asset: assets/fonts/RobotoFlex-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/RobotoFlex-Bold.ttf
+          weight: 700
+    - family: MinecraftRus
+      fonts:
+        - asset: assets/fonts/MinecraftRus-Regular.ttf
+          weight: 400
