@@ -827,13 +827,22 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                                   onTap: () async {
                                     HapticFeedback.lightImpact();
                                     final messenger = ScaffoldMessenger.of(context);
-                                    final alt = await player.findAndPlayUncensored(track);
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(alt != null ? 'Найдена версия без цензуры' : 'Альтернатива не найдена'),
-                                        duration: const Duration(seconds: 2),
-                                      ),
-                                    );
+                                    try {
+                                      final badge = await player.findAndPlayUncensored(track);
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text('Найдена версия без цензуры ($badge)'),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    } catch (e) {
+                                      messenger.showSnackBar(
+                                        SnackBar(
+                                          content: Text(e.toString().replaceFirst('Exception: ', '')),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
                                   },
                                 ),
                               ],
