@@ -8,6 +8,7 @@ import '../services/nexory_store.dart';
 import '../widgets/dotify_icons.dart';
 import '../widgets/halftone_cover.dart';
 import '../widgets/nexory_cover.dart';
+import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 import '../widgets/wave_dot_matrix.dart';
 
@@ -301,18 +302,18 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Giant pure-white organic dot-matrix orb (vid_a 00:00)
+            // Giant dense 52x52 pure-white organic dot-matrix orb (matches Screenshot #2!)
             Center(
               child: WaveDotMatrix(
                 isPlaying: player.isPlaying && player.isWaveMode,
                 dotColor: fg,
-                size: 306,
+                size: 334,
                 onTap: () => player.startMyWave(),
                 onLongPress: _openWaveSheet,
               ),
             ),
 
-            // Wave Headline + "Мой вкус" on left, ♡ (Play/Pause) 💔 on right (exact match to vid_a 00:00!)
+            // Wave Headline + "Мой вкус" on left, ♡ (Play/Pause) 💔 on right (only flanking when playing!)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Row(
@@ -339,23 +340,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  if (player.currentTrack != null) ...[
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        store.toggleLike(player.currentTrack!);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        child: Icon(
-                          store.isLiked(player.currentTrack) ? DotifyIcons.heartBold : DotifyIcons.heart,
-                          size: 20,
-                          color: store.isLiked(player.currentTrack) ? const Color(0xFFFF4D6D) : muted,
-                        ),
-                      ),
-                    ),
-                  ],
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: (player.isPlaying && player.isWaveMode && player.currentTrack != null)
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              store.toggleLike(player.currentTrack!);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              child: Icon(
+                                store.isLiked(player.currentTrack) ? DotifyIcons.heartBold : DotifyIcons.heart,
+                                size: 21,
+                                color: store.isLiked(player.currentTrack) ? const Color(0xFFFF4D6D) : fg.withValues(alpha: 0.78),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                   GestureDetector(
                     onTap: () {
                       HapticFeedback.mediumImpact();
@@ -366,8 +371,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                     },
                     child: Container(
-                      width: 56,
-                      height: 56,
+                      width: 62,
+                      height: 62,
                       decoration: BoxDecoration(
                         color: fg,
                         shape: BoxShape.circle,
@@ -375,8 +380,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Center(
                         child: player.isLoading && player.isWaveMode
                             ? SizedBox(
-                                width: 20,
-                                height: 20,
+                                width: 22,
+                                height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
                                   color: store.isLight ? Colors.white : Colors.black,
@@ -384,29 +389,33 @@ class _HomeScreenState extends State<HomeScreen> {
                               )
                             : Icon(
                                 (player.isPlaying && player.isWaveMode) ? DotifyIcons.pauseBold : DotifyIcons.playBold,
-                                size: 22,
+                                size: 24,
                                 color: store.isLight ? Colors.white : Colors.black,
                               ),
                       ),
                     ),
                   ),
-                  if (player.currentTrack != null) ...[
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        player.next();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                        child: Icon(
-                          DotifyIcons.closeCircle,
-                          size: 20,
-                          color: muted,
-                        ),
-                      ),
-                    ),
-                  ],
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: (player.isPlaying && player.isWaveMode && player.currentTrack != null)
+                        ? GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              player.next();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                              child: SolarIcon(
+                                'heart-broken-linear',
+                                size: 21,
+                                color: fg.withValues(alpha: 0.78),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
                 ],
               ),
             ),
