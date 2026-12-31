@@ -1,3 +1,6 @@
+import 'dart:io' show Platform;
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +10,7 @@ import 'screens/library_screen.dart';
 import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/nexory_api.dart';
+import 'services/nexory_audio_handler.dart';
 import 'services/nexory_player.dart';
 import 'services/nexory_store.dart';
 import 'widgets/floating_dock.dart';
@@ -21,7 +25,27 @@ void main() async {
   final store = NexoryStore();
   await store.init();
   final api = NexoryApi(store);
-  final player = NexoryPlayer(store: store, api: api);
+
+  // Register iOS MPNowPlayingInfoCenter + MPRemoteCommandCenter (Dynamic Island,
+  // Lock Screen, Control Center, AirPods controls, background audio keep-alive).
+  // Guarded to iOS so fresh CI-generated AndroidManifest (FlutterActivity) never crashes.
+  NexoryAudioHandler? audioHandler;
+  if (!kIsWeb && Platform.isIOS) {
+    try {
+      audioHandler = await AudioService.init<NexoryAudioHandler>(
+        builder: () => NexoryAudioHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.nexory.audio',
+          androidNotificationChannelName: 'Nexory',
+          androidNotificationOngoing: true,
+        ),
+      );
+    } catch (_) {
+      audioHandler = null;
+    }
+  }
+
+  final player = NexoryPlayer(store: store, api: api, audioHandler: audioHandler);
 
   runApp(
     MultiProvider(

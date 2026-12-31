@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  audio_service: ^0.18.15
   audio_session: ^0.1.21
   crypto: ^3.0.6
   flutter_svg: ^2.0.16
