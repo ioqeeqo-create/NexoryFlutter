@@ -9,6 +9,7 @@ import '../models/track.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/dotify_icons.dart';
 import '../widgets/nexory_cover.dart';
 import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
@@ -72,7 +73,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
               const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.download_for_offline_outlined, color: Colors.white),
+                leading: const Icon(DotifyIcons.download, color: Colors.white, size: 22),
                 title: const Text('Перенести плейлист', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 subtitle: const Text('По ссылке (YM, Spotify, Deezer, SC, VK, YT) или списком', style: TextStyle(color: Colors.white54, fontSize: 12)),
                 onTap: () {
@@ -83,7 +84,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.playlist_add_rounded, color: Colors.white),
+                leading: const Icon(DotifyIcons.playlistAdd, color: Colors.white, size: 22),
                 title: const Text('Создать плейлист', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 subtitle: const Text('Новый пустой локальный плейлист', style: TextStyle(color: Colors.white54, fontSize: 12)),
                 onTap: () {
@@ -193,7 +194,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           HapticFeedback.selectionClick();
                           setState(() => _tab = (_tab + 1) % 4);
                         },
-                        icon: Icon(Icons.filter_list_rounded, size: 20, color: fg),
+                        icon: Icon(DotifyIcons.filterLines, size: 19, color: fg),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                       ),
@@ -202,7 +203,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           HapticFeedback.selectionClick();
                           setState(() => _sortDesc = !_sortDesc);
                         },
-                        icon: Icon(Icons.swap_vert_rounded, size: 20, color: fg),
+                        icon: Icon(DotifyIcons.sortVertical, size: 19, color: fg),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                       ),
@@ -212,7 +213,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const Spacer(),
                 _circleTopBtn(
                   bg: pillBg,
-                  icon: Icons.search_rounded,
+                  icon: DotifyIcons.search,
                   fg: fg,
                   onTap: () {
                     HapticFeedback.selectionClick();
@@ -228,7 +229,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const SizedBox(width: 10),
                 _circleTopBtn(
                   bg: pillBg,
-                  icon: Icons.add_rounded,
+                  icon: DotifyIcons.add,
                   fg: fg,
                   onTap: _openAddOrImportMenu,
                 ),
@@ -248,7 +249,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.search_rounded, size: 19, color: muted),
+                    Icon(DotifyIcons.search, size: 18, color: muted),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
@@ -270,7 +271,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           _searchCtrl.clear();
                           setState(() => _searchQuery = '');
                         },
-                        child: Icon(Icons.close_rounded, size: 18, color: muted),
+                        child: Icon(DotifyIcons.close, size: 17, color: muted),
                       ),
                   ],
                 ),
@@ -511,7 +512,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
             const SizedBox(height: 12),
             ListTile(
-              leading: const Icon(Icons.edit_outlined, color: Colors.white),
+              leading: const Icon(DotifyIcons.edit, color: Colors.white, size: 20),
               title: const Text('Переименовать', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -537,7 +538,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFF87171)),
+              leading: const Icon(DotifyIcons.trash, color: Color(0xFFF87171), size: 20),
               title: const Text('Удалить плейлист', style: TextStyle(color: Color(0xFFF87171))),
               onTap: () {
                 context.read<NexoryStore>().deletePlaylist(pl.id);
@@ -732,12 +733,12 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                   child: Row(
                     children: [
                       _glassCircleBtn(
-                        icon: Icons.chevron_left_rounded,
+                        icon: DotifyIcons.chevronLeft,
                         onTap: () => Navigator.of(context).pop(),
                       ),
                       const Spacer(),
                       _glassCircleBtn(
-                        icon: Icons.search_rounded,
+                        icon: DotifyIcons.search,
                         onTap: () => setState(() {
                           _searching = !_searching;
                           if (!_searching) {
@@ -748,7 +749,7 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                       ),
                       const SizedBox(width: 8),
                       _glassCircleBtn(
-                        icon: Icons.filter_alt_outlined,
+                        icon: DotifyIcons.filterFunnel,
                         onTap: () {
                           if (tracks.isNotEmpty) {
                             player.playQueue(List<Track>.from(tracks)..shuffle(), contextLabel: widget.playlist.name);
@@ -757,7 +758,7 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                       ),
                       const SizedBox(width: 8),
                       _glassCircleBtn(
-                        icon: Icons.more_vert_rounded,
+                        icon: DotifyIcons.moreDotsBold,
                         onTap: () {
                           if (tracks.isNotEmpty) {
                             player.addToQueue(tracks);
@@ -804,7 +805,7 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                                         HapticFeedback.mediumImpact();
                                         player.playQueue(tracks, contextLabel: widget.playlist.name);
                                       },
-                                icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                                icon: Icon(DotifyIcons.playBold, size: 18, color: store.isLight ? Colors.white : Colors.black),
                                 label: const Text('Слушать', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
                               ),
                             ),
@@ -924,7 +925,7 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                               ],
                               IconButton(
                                 onPressed: () => showTrackContextMenu(context, tr),
-                                icon: Icon(Icons.more_vert_rounded, size: 19, color: muted),
+                                icon: Icon(DotifyIcons.moreDotsBold, size: 16, color: muted),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
                               ),
@@ -1117,13 +1118,22 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
     final card = store.cardColor;
 
     final orbitItems = <Widget>[
-      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
-      Image.asset('assets/images/source-vk.png', width: 26, height: 26),
-      SvgPicture.asset('assets/images/source-spotify.svg', width: 26, height: 26),
-      const Icon(Icons.apple_rounded, color: Colors.white, size: 28),
-      SvgPicture.asset('assets/images/source-deezer.svg', width: 26, height: 26),
-      Image.asset('assets/images/source-yandex-music.png', width: 26, height: 26),
-      Image.asset('assets/images/source-soundcloud.png', width: 26, height: 26),
+      Icon(DotifyIcons.playBold, color: fg, size: 24),
+      ColorFiltered(
+        colorFilter: ColorFilter.mode(fg, BlendMode.srcATop),
+        child: Image.asset('assets/images/source-vk.png', width: 26, height: 26),
+      ),
+      SvgPicture.asset('assets/images/source-spotify.svg', width: 26, height: 26, colorFilter: ColorFilter.mode(fg, BlendMode.srcIn)),
+      Icon(DotifyIcons.musicNote, color: fg, size: 25),
+      SvgPicture.asset('assets/images/source-deezer.svg', width: 26, height: 26, colorFilter: ColorFilter.mode(fg, BlendMode.srcIn)),
+      ColorFiltered(
+        colorFilter: ColorFilter.mode(fg, BlendMode.srcATop),
+        child: Image.asset('assets/images/source-yandex-music.png', width: 26, height: 26),
+      ),
+      ColorFiltered(
+        colorFilter: ColorFilter.mode(fg, BlendMode.srcATop),
+        child: Image.asset('assets/images/source-soundcloud.png', width: 26, height: 26),
+      ),
     ];
 
     return Scaffold(
@@ -1134,32 +1144,24 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
           child: Column(
             children: [
               const Spacer(),
-              // Circular orbit of 7 platform icons around center emblem (frame 00:26)
+              // Real Dotify.apk falling-silhouette asset (b7.webp) + clean floating monochrome platform ring (frame 00:26!)
               SizedBox(
-                width: 260,
-                height: 260,
+                width: 280,
+                height: 280,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: Image.asset('assets/images/nexory-icon.png', width: 76, height: 76),
+                    ColorFiltered(
+                      colorFilter: ColorFilter.mode(fg, BlendMode.srcIn),
+                      child: Image.asset('assets/dotify/import-fall.webp', width: 132, height: 132, fit: BoxFit.contain),
                     ),
                     for (int i = 0; i < orbitItems.length; i++)
                       Transform.translate(
                         offset: Offset(
-                          math.cos((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 108,
-                          math.sin((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 108,
+                          math.cos((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 116,
+                          math.sin((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 116,
                         ),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: card,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(child: orbitItems[i]),
-                        ),
+                        child: orbitItems[i],
                       ),
                   ],
                 ),
@@ -1175,7 +1177,7 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.link_rounded, size: 20, color: muted),
+                    Icon(DotifyIcons.link, size: 19, color: muted),
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
@@ -1207,7 +1209,7 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
                 children: [
                   Expanded(
                     child: _altImportCard(
-                      icon: Icons.description_outlined,
+                      icon: DotifyIcons.fileDoc,
                       title: 'Из файла',
                       subtitle: 'TXT или CSV',
                       card: card,
@@ -1219,7 +1221,7 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _altImportCard(
-                      icon: Icons.format_list_bulleted_rounded,
+                      icon: DotifyIcons.listMenu,
                       title: 'Списком',
                       subtitle: 'Исполнитель — ...',
                       card: card,

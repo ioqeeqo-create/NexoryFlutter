@@ -7,8 +7,8 @@ import '../models/track.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/dotify_icons.dart';
 import '../widgets/nexory_cover.dart';
-import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 
 /// Authentic Dotify Mobile Search Screen (frames 00:30, 00:31, 00:33, 00:35):
@@ -120,7 +120,7 @@ class _SearchScreenState extends State<SearchScreen> {
       case 'vk':
         return Image.asset('assets/images/source-vk.png', width: size, height: size);
       default:
-        return const Icon(Icons.public_rounded, color: Colors.white, size: 21);
+        return const Icon(DotifyIcons.globe, color: Colors.white, size: 21);
     }
   }
 
@@ -172,7 +172,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           ),
                         ),
                         if (_source == p.$1)
-                          const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                          const Icon(DotifyIcons.check, color: Colors.white, size: 19),
                       ],
                     ),
                   ),
@@ -221,7 +221,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     ),
                     child: Row(
                       children: [
-                        SolarIcon('magnifer-linear', size: 20, color: muted),
+                        Icon(DotifyIcons.search, size: 19, color: muted),
                         const SizedBox(width: 10),
                         Expanded(
                           child: TextField(
@@ -244,7 +244,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               _ctrl.clear();
                               _onChanged('');
                             },
-                            child: Icon(Icons.close_rounded, size: 19, color: muted),
+                            child: Icon(DotifyIcons.close, size: 18, color: muted),
                           )
                         else
                           GestureDetector(
@@ -253,7 +253,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               setState(() => _filter = _filter == 'lyrics' ? 'all' : 'lyrics');
                             },
                             child: Icon(
-                              Icons.lyrics_outlined,
+                              DotifyIcons.musicNote,
                               size: 19,
                               color: _filter == 'lyrics' ? fg : muted,
                             ),
@@ -359,14 +359,14 @@ class _SearchScreenState extends State<SearchScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 child: Row(
                   children: [
-                    SolarIcon('history-linear', size: 19, color: muted),
+                    Icon(DotifyIcons.history, size: 19, color: muted),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(q, style: TextStyle(color: fg, fontSize: 15)),
                     ),
                     GestureDetector(
                       onTap: () => store.removeSearchQuery(q),
-                      child: Icon(Icons.close_rounded, size: 18, color: muted),
+                      child: Icon(DotifyIcons.close, size: 17, color: muted),
                     ),
                   ],
                 ),
@@ -647,7 +647,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ],
             IconButton(
               onPressed: () => showTrackContextMenu(context, tr),
-              icon: Icon(Icons.more_vert_rounded, size: 19, color: muted),
+              icon: Icon(DotifyIcons.moreDotsBold, size: 16, color: muted),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
             ),

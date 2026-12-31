@@ -79,3 +79,9 @@ flutter:
       fonts:
         - asset: assets/fonts/MinecraftRus-Regular.ttf
           weight: 400
+    - family: DotifySolarLinear
+      fonts:
+        - asset: assets/fonts/DotifySolarLinear.ttf
+    - family: DotifySolarBold
+      fonts:
+        - asset: assets/fonts/DotifySolarBold.ttf

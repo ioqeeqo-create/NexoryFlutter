@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/track.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import 'dotify_icons.dart';
 import 'nexory_cover.dart';
 import 'solar_icon.dart';
 
@@ -363,7 +364,7 @@ class _FloatingDockState extends State<FloatingDock> {
                                   HapticFeedback.selectionClick();
                                   widget.onAddToPlaylist();
                                 },
-                                icon: Icon(Icons.add_rounded, size: 22, color: fg.withValues(alpha: 0.85)),
+                                icon: Icon(DotifyIcons.add, size: 21, color: fg.withValues(alpha: 0.88)),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                               ),
@@ -378,8 +379,8 @@ class _FloatingDockState extends State<FloatingDock> {
                                         height: 18,
                                         child: CircularProgressIndicator(strokeWidth: 2, color: fg),
                                       )
-                                    : SolarIcon(
-                                        player.isPlaying ? 'pause-bold' : 'play-bold',
+                                    : Icon(
+                                        player.isPlaying ? DotifyIcons.pauseBold : DotifyIcons.playBold,
                                         size: 20,
                                         color: fg,
                                       ),

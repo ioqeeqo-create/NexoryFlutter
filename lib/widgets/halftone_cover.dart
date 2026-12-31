@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'nexory_cover.dart';
 
+/// Crisp Dotify-style mix card cover with subtle fine halftone dot-matrix grain
+/// (much cleaner than chunky drawn circles, keeping artwork sharp & luminous).
 class HalftoneCover extends StatelessWidget {
   final String? url;
   final double size;
@@ -10,7 +12,7 @@ class HalftoneCover extends StatelessWidget {
   const HalftoneCover({
     super.key,
     required this.url,
-    this.size = 154,
+    this.size = 158,
     this.radius = 16,
     this.halftone = true,
   });
@@ -26,7 +28,7 @@ class HalftoneCover extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             NexoryCover(url: url, width: size, height: size, fit: BoxFit.cover),
-            if (halftone) CustomPaint(painter: _HalftoneOverlayPainter()),
+            if (halftone) CustomPaint(painter: _DotifyScreenPainter()),
           ],
         ),
       ),
@@ -34,14 +36,14 @@ class HalftoneCover extends StatelessWidget {
   }
 }
 
-class _HalftoneOverlayPainter extends CustomPainter {
+class _DotifyScreenPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0xA6000000);
-    const step = 5.5;
-    for (double y = 2.75; y < size.height; y += step) {
-      for (double x = 2.75; x < size.width; x += step) {
-        canvas.drawCircle(Offset(x, y), 1.65, p);
+    final p = Paint()..color = const Color(0x42000000);
+    const step = 4.5;
+    for (double y = 2.25; y < size.height; y += step) {
+      for (double x = 2.25; x < size.width; x += step) {
+        canvas.drawCircle(Offset(x, y), 1.05, p);
       }
     }
   }

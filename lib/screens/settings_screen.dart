@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../services/nexory_api.dart';
+import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
-import '../widgets/solar_icon.dart';
+import '../widgets/dotify_icons.dart';
+import '../widgets/nexory_cover.dart';
 
 /// Authentic Dotify Mobile Settings Root (frames 00:40 – 01:58):
 /// Grouped matte dark cards with native iOS CupertinoPageRoute sub-pages,
@@ -74,28 +76,28 @@ class SettingsScreen extends StatelessWidget {
           _sectionHeader('Приложение', muted),
           _groupCard(card, [
             _navRow(
-              icon: const SolarIcon('settings-linear', size: 21, color: Colors.white),
+              icon: Icon(DotifyIcons.settings, size: 21, color: fg),
               title: 'Основные',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _GeneralSettingsPage()),
             ),
             _navRow(
-              icon: const SolarIcon('volume-loud-linear', size: 21, color: Colors.white),
+              icon: Icon(DotifyIcons.volume, size: 21, color: fg),
               title: 'Аудио',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _AudioSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.storage_rounded, size: 21, color: fg),
+              icon: Icon(DotifyIcons.database, size: 21, color: fg),
               title: 'Кэш',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _CacheSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.public_rounded, size: 21, color: fg),
+              icon: Icon(DotifyIcons.proxyRoute, size: 21, color: fg),
               title: 'Прокси',
               fg: fg,
               muted: muted,
@@ -107,35 +109,35 @@ class SettingsScreen extends StatelessWidget {
           _sectionHeader('Интерфейс', muted),
           _groupCard(card, [
             _navRow(
-              icon: Icon(Icons.dashboard_outlined, size: 21, color: fg),
+              icon: Icon(DotifyIcons.appearance, size: 21, color: fg),
               title: 'Вид',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _AppearanceSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.grid_view_rounded, size: 21, color: fg),
+              icon: Icon(DotifyIcons.playerGrid, size: 21, color: fg),
               title: 'Плеер',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _PlayerSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.picture_in_picture_alt_rounded, size: 21, color: fg),
+              icon: Icon(DotifyIcons.miniPlayer, size: 21, color: fg),
               title: 'Мини плеер',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _MiniPlayerSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.touch_app_outlined, size: 21, color: fg),
+              icon: Icon(DotifyIcons.cursor, size: 21, color: fg),
               title: 'Жесты',
               fg: fg,
               muted: muted,
               onTap: () => _push(context, const _GesturesSettingsPage()),
             ),
             _navRow(
-              icon: Icon(Icons.tune_rounded, size: 21, color: fg),
+              icon: Icon(DotifyIcons.slidersH, size: 21, color: fg),
               title: 'Кастомизация',
               fg: fg,
               muted: muted,
@@ -251,7 +253,7 @@ Widget _navRow({
             Text(trailingText, style: TextStyle(color: muted, fontSize: 13)),
             const SizedBox(width: 6),
           ],
-          Icon(Icons.chevron_right_rounded, color: muted, size: 20),
+          Icon(DotifyIcons.chevronRight, color: muted, size: 17),
         ],
       ),
     ),
@@ -286,7 +288,7 @@ class _DotifySubPage extends StatelessWidget {
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(color: card, shape: BoxShape.circle),
-                      child: Icon(Icons.chevron_left_rounded, color: fg, size: 24),
+                      child: Icon(DotifyIcons.chevronLeft, color: fg, size: 20),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -388,7 +390,7 @@ class _GeneralSettingsPage extends StatelessWidget {
         _sectionHeader('Основные', muted),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.layers_outlined, size: 20, color: fg),
+            icon: Icon(DotifyIcons.layers, size: 20, color: fg),
             title: 'Платформа',
             subtitle: 'Откуда «Мой вкус» и рекомендации',
             trailingText: platformNames[store.defaultPlatform] ?? 'Авто',
@@ -402,7 +404,7 @@ class _GeneralSettingsPage extends StatelessWidget {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.playlist_add_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.playlistAdd, size: 20, color: fg),
             title: 'Куда добавлять треки',
             subtitle: 'Куда встаёт трек, добавленный в плейлист',
             trailingText: store.addTrackPosition == 'end' ? 'В конец' : 'В начало',
@@ -465,7 +467,7 @@ class _GeneralSettingsPage extends StatelessWidget {
                             const SizedBox(width: 10),
                             Expanded(child: Container(height: 7, decoration: BoxDecoration(color: fg.withValues(alpha: 0.30), borderRadius: BorderRadius.circular(4)))),
                             const SizedBox(width: 16),
-                            Icon(Icons.play_arrow_rounded, size: 18, color: fg),
+                            Icon(DotifyIcons.playBold, size: 15, color: fg),
                           ],
                         ),
                       ),
@@ -571,7 +573,7 @@ class _AudioSettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Row(
                   children: [
-                    Icon(Icons.graphic_eq_rounded, size: 22, color: active ? fg : muted),
+                    Icon(DotifyIcons.waveform, size: 21, color: active ? fg : muted),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -582,7 +584,7 @@ class _AudioSettingsPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                    if (active) Icon(DotifyIcons.check, color: fg, size: 19),
                   ],
                 ),
               ),
@@ -594,7 +596,7 @@ class _AudioSettingsPage extends StatelessWidget {
         _sectionHeader('Бесшовное воспроизведение', muted),
         _groupCard(card, [
           _dotifySwitchRow(
-            leading: Icon(Icons.all_inclusive_rounded, size: 20, color: fg),
+            leading: Icon(DotifyIcons.infinity, size: 20, color: fg),
             title: 'Бесшовное воспроизведение',
             subtitle: 'Без пауз между треками',
             value: store.gaplessPlayback,
@@ -603,7 +605,7 @@ class _AudioSettingsPage extends StatelessWidget {
             onChanged: (v) => store.update(() => store.gaplessPlayback = v),
           ),
           _dotifySwitchRow(
-            leading: Icon(Icons.compare_arrows_rounded, size: 20, color: fg),
+            leading: Icon(DotifyIcons.crossfade, size: 20, color: fg),
             title: 'Кроссфейд',
             subtitle: 'Трек тает в следующий',
             value: store.crossfadeEnabled,
@@ -616,7 +618,7 @@ class _AudioSettingsPage extends StatelessWidget {
         _sectionHeader('Нормализация и цензура', muted),
         _groupCard(card, [
           _dotifySwitchRow(
-            leading: Icon(Icons.equalizer_rounded, size: 20, color: fg),
+            leading: Icon(DotifyIcons.eqVertical, size: 20, color: fg),
             title: 'Нормализация громкости',
             subtitle: 'Одинаковая громкость треков',
             value: store.loudnessNorm,
@@ -625,7 +627,7 @@ class _AudioSettingsPage extends StatelessWidget {
             onChanged: (v) => store.update(() => store.loudnessNorm = v),
           ),
           _dotifySwitchRow(
-            leading: Icon(Icons.explicit_outlined, size: 20, color: fg),
+            leading: Icon(DotifyIcons.verifiedBold, size: 20, color: fg),
             title: 'Режим без цензуры',
             subtitle: 'Авто-поиск оригинала на других площадках, если трек зацензурен или недоступен',
             value: store.uncensoredFallback,
@@ -634,7 +636,7 @@ class _AudioSettingsPage extends StatelessWidget {
             onChanged: (v) => store.update(() => store.uncensoredFallback = v),
           ),
           _dotifySwitchRow(
-            leading: Icon(Icons.headphones_rounded, size: 20, color: fg),
+            leading: Icon(DotifyIcons.headphones, size: 20, color: fg),
             title: 'Музыка после закрытия',
             subtitle: 'Играет дальше, когда смахиваете приложение',
             value: store.playAfterClose,
@@ -795,7 +797,7 @@ class _AppearanceSettingsPage extends StatelessWidget {
         const SizedBox(height: 22),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.space_bar_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.miniPlayer, size: 20, color: fg),
             title: 'Стиль вкладок',
             subtitle: tabStyleNames[store.tabStyle]?.$1 ?? 'Стандартный',
             fg: fg,
@@ -811,7 +813,7 @@ class _AppearanceSettingsPage extends StatelessWidget {
             onChanged: (v) => store.update(() => store.showPlatformBadges = v),
           ),
           _navRow(
-            icon: Icon(Icons.font_download_outlined, size: 20, color: fg),
+            icon: Icon(DotifyIcons.edit, size: 20, color: fg),
             title: 'Шрифт',
             subtitle: 'Шрифт всего приложения',
             trailingText: fontNames[store.fontFamily] ?? store.fontFamily,
@@ -861,7 +863,7 @@ class _AppearanceSettingsPage extends StatelessWidget {
             onChanged: (v) => store.update(() => store.glassEnabled = v),
           ),
           _navRow(
-            icon: Icon(Icons.blur_on_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.layers, size: 20, color: fg),
             title: 'Тип стекла',
             subtitle: 'Насколько стекло нагружает телефон',
             trailingText: glassNames[store.glassType] ?? 'Баланс',
@@ -1032,7 +1034,7 @@ class _AppearanceSettingsPage extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (store.tabStyle == e.key) const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                        if (store.tabStyle == e.key) const Icon(DotifyIcons.check, color: Colors.white, size: 19),
                       ],
                     ),
                   ),
@@ -1089,6 +1091,7 @@ class _PlayerSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NexoryStore>();
+    final liveCover = context.watch<NexoryPlayer>().currentTrack?.cover;
     final fg = store.textColor;
     final muted = store.subTextColor;
     final card = store.cardColor;
@@ -1132,10 +1135,10 @@ class _PlayerSettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    _playerMiniThumb(s.$1),
+                    _playerMiniThumb(s.$1, liveCover),
                     const SizedBox(width: 14),
                     Expanded(child: Text(s.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
-                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                    if (active) Icon(DotifyIcons.check, color: fg, size: 19),
                   ],
                 ),
               ),
@@ -1159,10 +1162,10 @@ class _PlayerSettingsPage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 child: Row(
                   children: [
-                    _bgMiniThumb(b.$1),
+                    _bgMiniThumb(b.$1, liveCover),
                     const SizedBox(width: 14),
                     Expanded(child: Text(b.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
-                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                    if (active) Icon(DotifyIcons.check, color: fg, size: 19),
                   ],
                 ),
               ),
@@ -1174,7 +1177,7 @@ class _PlayerSettingsPage extends StatelessWidget {
         const SizedBox(height: 22),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.format_align_center_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.listMenu, size: 20, color: fg),
             title: 'Заголовок',
             subtitle: 'Где стоит название трека',
             trailingText: store.fpTitleAlign == 'left' ? 'Слева' : 'По центру',
@@ -1188,7 +1191,7 @@ class _PlayerSettingsPage extends StatelessWidget {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.graphic_eq_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.waveform, size: 20, color: fg),
             title: 'Ползунок',
             subtitle: 'Вид полосы перемотки',
             trailingText: seekbars.firstWhere((e) => e.$1 == store.seekbarStyle, orElse: () => seekbars.first).$2,
@@ -1206,64 +1209,78 @@ class _PlayerSettingsPage extends StatelessWidget {
     );
   }
 
-  Widget _playerMiniThumb(String mode) {
+  Widget _playerMiniThumb(String mode, String? liveCover) {
+    Widget art({double? w, double? h, BoxFit fit = BoxFit.cover}) {
+      if ((liveCover ?? '').isNotEmpty) {
+        return NexoryCover(url: liveCover, width: w, height: h, fit: fit);
+      }
+      return Image.asset('assets/dotify/preview-cover.webp', width: w, height: h, fit: fit);
+    }
+
     return Container(
       width: 42,
       height: 52,
       decoration: BoxDecoration(
-        color: const Color(0xFF221E22),
+        color: const Color(0xFF18181C),
         borderRadius: BorderRadius.circular(10),
       ),
       clipBehavior: Clip.antiAlias,
       child: mode == 'large'
-          ? Column(
+          ? Stack(
+              fit: StackFit.expand,
               children: [
-                Expanded(
-                  flex: 6,
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFFD5B3B8), Color(0xFF2B2326)],
-                      ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 32,
+                  child: art(),
+                ),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.35, 0.72, 1.0],
+                      colors: [Colors.transparent, Color(0xCC141418), Color(0xFF141418)],
                     ),
                   ),
                 ),
-                const Expanded(flex: 4, child: SizedBox()),
               ],
             )
           : Center(
-              child: Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF9F888D),
-                  shape: mode == 'vinyl' ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: mode == 'vinyl' ? null : BorderRadius.circular(5),
-                ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(mode == 'vinyl' ? 99 : 5),
+                child: art(w: 26, h: 26),
               ),
             ),
     );
   }
 
-  Widget _bgMiniThumb(String bg) {
+  Widget _bgMiniThumb(String bg, String? liveCover) {
+    Widget base = (liveCover ?? '').isNotEmpty
+        ? NexoryCover(url: liveCover, width: 42, height: 52, fit: BoxFit.cover)
+        : Image.asset('assets/dotify/preview-cover.webp', width: 42, height: 52, fit: BoxFit.cover);
+
     return Container(
       width: 42,
       height: 52,
       decoration: BoxDecoration(
+        color: const Color(0xFF16161A),
         borderRadius: BorderRadius.circular(10),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: bg == 'animated'
-              ? [const Color(0xFF8C6B73), const Color(0xFF22191E)]
-              : bg == 'blob'
-                  ? [const Color(0xFF5D4A52), const Color(0xFF141418)]
-                  : bg == 'blur'
-                      ? [const Color(0xFF6B5D63), const Color(0xFF2B2528)]
-                      : [const Color(0xFF2C2A2E), const Color(0xFF121215)],
-        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: bg == 'standard' ? 0.25 : (bg == 'dim' ? 0.40 : 0.85),
+            child: base,
+          ),
+          Container(
+            color: Colors.black.withValues(alpha: bg == 'animated' ? 0.25 : 0.45),
+          ),
+        ],
       ),
     );
   }
@@ -1279,6 +1296,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NexoryStore>();
+    final liveTrack = context.watch<NexoryPlayer>().currentTrack;
     final fg = store.textColor;
     final muted = store.subTextColor;
     final card = store.cardColor;
@@ -1293,41 +1311,50 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
     return _DotifySubPage(
       title: 'Мини плеер',
       children: [
-        // Live top preview matching frame 01:40
+        // Live mini-player preview with real cover art (frame 01:40)
         Container(
           height: 62,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: card,
-            borderRadius: BorderRadius.circular(store.miniPlayerStyle == 'capsule' ? 999 : 18),
+            borderRadius: BorderRadius.circular(store.miniPlayerStyle == 'capsule' ? 999 : 16),
           ),
           child: Row(
             children: [
               if (store.miniPlayerStyle != 'minimal') ...[
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFB37D87),
-                    borderRadius: BorderRadius.circular(
-                      store.miniCoverShape == 'circle' ? 99 : (store.miniCoverShape == 'square' ? 4 : 9),
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(
+                    store.miniCoverShape == 'circle' ? 99 : (store.miniCoverShape == 'square' ? 4 : 9),
                   ),
+                  child: (liveTrack?.cover ?? '').isNotEmpty
+                      ? NexoryCover(url: liveTrack!.cover, width: 38, height: 38)
+                      : Image.asset('assets/dotify/preview-cover.webp', width: 38, height: 38, fit: BoxFit.cover),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 11),
               ],
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(width: 110, height: 8, decoration: BoxDecoration(color: fg.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4))),
-                    const SizedBox(height: 5),
-                    Container(width: 72, height: 6, decoration: BoxDecoration(color: fg.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
+                    Text(
+                      liveTrack?.title ?? 'Название трека',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      liveTrack?.artist ?? 'Исполнитель',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: muted, fontSize: 11.5),
+                    ),
                   ],
                 ),
               ),
-              Icon(Icons.play_arrow_rounded, color: fg, size: 22),
+              Icon(DotifyIcons.add, color: fg.withValues(alpha: 0.85), size: 19),
+              const SizedBox(width: 12),
+              Icon(DotifyIcons.playBold, color: fg, size: 19),
             ],
           ),
         ),
@@ -1348,7 +1375,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: Text(s.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
-                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                    if (active) Icon(DotifyIcons.check, color: fg, size: 19),
                   ],
                 ),
               ),
@@ -1360,7 +1387,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
         const SizedBox(height: 20),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.color_lens_outlined, size: 20, color: fg),
+            icon: Icon(DotifyIcons.palette, size: 20, color: fg),
             title: 'Фон',
             subtitle: 'Фон мини-плеера',
             trailingText: store.miniBgStyle == 'cover' ? 'Обложка' : (store.miniBgStyle == 'transparent' ? 'Прозрачный' : 'Стандартный'),
@@ -1374,7 +1401,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.crop_square_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.image, size: 20, color: fg),
             title: 'Форма обложки',
             subtitle: 'Форма обложки в нём',
             trailingText: store.miniCoverShape == 'circle' ? 'Круглая' : (store.miniCoverShape == 'square' ? 'Квадратная' : 'Закруглённая'),
@@ -1388,7 +1415,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.rounded_corner_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.appearance, size: 20, color: fg),
             title: 'Скругление границ',
             subtitle: 'Форма его краёв',
             trailingText: store.miniCornerRadius == 'pill' ? 'Капсула' : (store.miniCornerRadius == 'sharp' ? 'Острые' : 'Закруглённое'),
@@ -1402,7 +1429,7 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.linear_scale_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.slidersH, size: 20, color: fg),
             title: 'Индикатор прогресса',
             subtitle: 'Где виден прогресс',
             trailingText: store.miniProgressStyle == 'fill' ? 'Заливка' : (store.miniProgressStyle == 'none' ? 'Скрыт' : 'Линия внизу'),
@@ -1529,7 +1556,7 @@ class _GesturesSettingsPageState extends State<_GesturesSettingsPage> {
         _sectionHeader('Тапы по обложке', muted),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.touch_app_outlined, size: 20, color: fg),
+            icon: Icon(DotifyIcons.cursor, size: 20, color: fg),
             title: 'Двойной тап',
             subtitle: tapActions[store.coverDoubleTap] ?? 'Лайк',
             fg: fg,
@@ -1542,7 +1569,7 @@ class _GesturesSettingsPageState extends State<_GesturesSettingsPage> {
             ),
           ),
           _navRow(
-            icon: Icon(Icons.touch_app_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.cursor, size: 20, color: fg),
             title: 'Тройной тап',
             subtitle: tapActions[store.coverTripleTap] ?? 'Следующий',
             fg: fg,
@@ -1730,7 +1757,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
         _sectionHeader('Активно', muted),
         _groupCard(card, [
           _navRow(
-            icon: Icon(Icons.smartphone_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.phone, size: 20, color: fg),
             title: 'Фон приложения',
             subtitle: store.themeDef.name,
             fg: fg,
@@ -1738,7 +1765,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
             onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _AppearanceSettingsPage())),
           ),
           _navRow(
-            icon: Icon(Icons.grid_view_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.playerGrid, size: 20, color: fg),
             title: 'Фон плеера',
             subtitle: store.fpBgMode,
             fg: fg,
@@ -1746,7 +1773,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
             onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _PlayerSettingsPage())),
           ),
           _navRow(
-            icon: Icon(Icons.image_outlined, size: 20, color: fg),
+            icon: Icon(DotifyIcons.image, size: 20, color: fg),
             title: 'Обложка',
             subtitle: store.fpDisplayMode,
             fg: fg,
@@ -1754,7 +1781,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
             onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _PlayerSettingsPage())),
           ),
           _navRow(
-            icon: Icon(Icons.linear_scale_rounded, size: 20, color: fg),
+            icon: Icon(DotifyIcons.slidersH, size: 20, color: fg),
             title: 'Ползунок',
             subtitle: store.seekbarStyle,
             fg: fg,
@@ -1794,7 +1821,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
                   ),
                 );
               },
-              icon: Icon(Icons.add_rounded, size: 18, color: fg),
+              icon: Icon(DotifyIcons.add, size: 17, color: fg),
               label: Text('Создать', style: TextStyle(color: fg, fontSize: 13)),
             ),
           ],
@@ -1805,7 +1832,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
             decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
             child: Column(
               children: [
-                Icon(Icons.inventory_2_outlined, size: 32, color: muted),
+                Icon(DotifyIcons.box, size: 32, color: muted),
                 const SizedBox(height: 10),
                 Text('Нет сохранённых пресетов', style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 4),
@@ -1825,7 +1852,7 @@ class _CustomizationSettingsPage extends StatelessWidget {
                 title: Text((p['name'] ?? 'Пресет').toString(), style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
                 subtitle: Text('${p['themePreset']} · ${p['fontFamily']}', style: TextStyle(color: muted, fontSize: 12)),
                 trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFF87171), size: 20),
+                  icon: const Icon(DotifyIcons.trash, color: Color(0xFFF87171), size: 19),
                   onPressed: () => store.deletePreset((p['id'] ?? '').toString()),
                 ),
                 onTap: () {
@@ -2121,7 +2148,7 @@ class _ServicesSettingsPageState extends State<_ServicesSettingsPage> {
         const SizedBox(height: 14),
         _serviceBlock(
           title: 'Gateway (резервный сервер)',
-          icon: Icon(Icons.dns_outlined, size: 22, color: fg),
+          icon: Icon(DotifyIcons.server, size: 21, color: fg),
           card: card,
           fg: fg,
           muted: muted,
@@ -2219,7 +2246,7 @@ void _showSimplePicker(
                   child: Row(
                     children: [
                       Expanded(child: Text(it.$2, style: const TextStyle(color: Colors.white, fontSize: 15.5))),
-                      if (it.$1 == current) const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                      if (it.$1 == current) const Icon(DotifyIcons.check, color: Colors.white, size: 19),
                     ],
                   ),
                 ),

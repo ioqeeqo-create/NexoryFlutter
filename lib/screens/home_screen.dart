@@ -5,9 +5,9 @@ import '../models/track.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/dotify_icons.dart';
 import '../widgets/halftone_cover.dart';
 import '../widgets/nexory_cover.dart';
-import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 import '../widgets/wave_dot_matrix.dart';
 
@@ -338,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 style: TextStyle(color: muted, fontSize: 13.5, fontWeight: FontWeight.w500),
                               ),
                               const SizedBox(width: 4),
-                              Icon(Icons.chevron_right_rounded, size: 16, color: muted),
+                              Icon(DotifyIcons.chevronRight, size: 15, color: muted),
                             ],
                           ),
                         ],
@@ -372,8 +372,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: store.isLight ? Colors.white : Colors.black,
                                 ),
                               )
-                            : SolarIcon(
-                                (player.isPlaying && player.isWaveMode) ? 'pause-bold' : 'play-bold',
+                            : Icon(
+                                (player.isPlaying && player.isWaveMode) ? DotifyIcons.pauseBold : DotifyIcons.playBold,
                                 size: 22,
                                 color: store.isLight ? Colors.white : Colors.black,
                               ),
@@ -464,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Text('Недавнее', style: store.headingStyle(21)),
                           const SizedBox(width: 4),
-                          Icon(Icons.chevron_right_rounded, size: 22, color: muted),
+                          Icon(DotifyIcons.chevronRight, size: 19, color: muted),
                         ],
                       ),
                     ),
@@ -805,7 +805,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
             IconButton(
               onPressed: () => showTrackContextMenu(context, tr),
-              icon: Icon(Icons.more_vert_rounded, size: 18, color: muted),
+              icon: Icon(DotifyIcons.moreDotsBold, size: 16, color: muted),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
             ),

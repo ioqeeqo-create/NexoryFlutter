@@ -8,9 +8,9 @@ import 'package:provider/provider.dart';
 import '../models/track.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/dotify_icons.dart';
 import '../widgets/nexory_cover.dart';
 import '../widgets/seekbar_widget.dart';
-import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 
 /// Authentic Dotify Mobile Full Player (frames 02:01 – 02:20):
@@ -170,16 +170,16 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        _speedPill('Slow...', isSlow, Icons.nights_stay_outlined, () => player.setPlaybackSpeed(0.85)),
+                        _speedPill('Slow...', isSlow, DotifyIcons.moon, () => player.setPlaybackSpeed(0.85)),
                         const SizedBox(width: 8),
                         _speedPill('Default', isDefault, null, () => player.setPlaybackSpeed(1.0)),
                         const SizedBox(width: 8),
-                        _speedPill('Speed', isSpeed, Icons.bolt_rounded, () => player.setPlaybackSpeed(1.20)),
+                        _speedPill('Speed', isSpeed, DotifyIcons.bolt, () => player.setPlaybackSpeed(1.20)),
                         const SizedBox(width: 8),
                         _speedPill(
                           isCustom ? '${spd.toStringAsFixed(2)}x' : 'Своя',
                           isCustom,
-                          Icons.tune_rounded,
+                          DotifyIcons.slidersH,
                           () => player.setPlaybackSpeed(spd >= 1.45 ? 0.75 : (spd + 0.1).clamp(0.6, 1.6)),
                         ),
                       ],
@@ -197,7 +197,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                               store.eqBands = [0, 0, 0, 0, 0, 0];
                             });
                           },
-                          child: const Icon(Icons.refresh_rounded, color: Colors.white54, size: 20),
+                          child: const Icon(DotifyIcons.refresh, color: Colors.white54, size: 19),
                         ),
                       ],
                     ),
@@ -324,7 +324,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                       children: [
                         Expanded(
                           child: _miniFxToggle(
-                            icon: Icons.explicit_outlined,
+                            icon: DotifyIcons.verifiedBold,
                             label: store.uncensoredFallback ? 'Без цензуры: Вкл' : 'Без цензуры',
                             active: store.uncensoredFallback,
                             onTap: () {
@@ -336,7 +336,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                         const SizedBox(width: 10),
                         Expanded(
                           child: _miniFxToggle(
-                            icon: Icons.bedtime_outlined,
+                            icon: DotifyIcons.moon,
                             label: player.sleepMode == 'off' ? 'Таймер сна' : 'Сон: ${player.sleepLabel}',
                             active: player.sleepMode != 'off',
                             onTap: () {
@@ -801,15 +801,15 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                             _glassPillGroup(
                               children: [
                                 _pillIconBtn(
-                                  icon: Icon(Icons.add_rounded, size: 22, color: Colors.white.withValues(alpha: 0.90)),
+                                  icon: Icon(DotifyIcons.add, size: 20, color: Colors.white.withValues(alpha: 0.90)),
                                   onTap: () {
                                     HapticFeedback.selectionClick();
                                     widget.onAddToPlaylist();
                                   },
                                 ),
                                 _pillIconBtn(
-                                  icon: SolarIcon(
-                                    liked ? 'heart-bold' : 'heart-linear',
+                                  icon: Icon(
+                                    liked ? DotifyIcons.heartBold : DotifyIcons.heart,
                                     size: 20,
                                     color: liked ? const Color(0xFFFF4D6D) : Colors.white.withValues(alpha: 0.90),
                                   ),
@@ -819,8 +819,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                                   },
                                 ),
                                 _pillIconBtn(
-                                  icon: SolarIcon(
-                                    'download-minimalistic-linear',
+                                  icon: Icon(
+                                    DotifyIcons.download,
                                     size: 20,
                                     color: Colors.white.withValues(alpha: 0.90),
                                   ),
@@ -860,8 +860,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                                   },
                                 ),
                                 _pillIconBtn(
-                                  icon: SolarIcon(
-                                    'tuning-2-linear',
+                                  icon: Icon(
+                                    DotifyIcons.slidersH,
                                     size: 20,
                                     color: Colors.white.withValues(alpha: 0.90),
                                   ),
@@ -892,7 +892,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
           child: const SizedBox(
             width: 38,
             height: 38,
-            child: Center(child: Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 28)),
+            child: Center(child: Icon(DotifyIcons.chevronDown, color: Colors.white, size: 22)),
           ),
         ),
         const SizedBox(width: 8),
@@ -962,7 +962,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.music_note_rounded, color: Colors.white, size: 15),
+                              const Icon(DotifyIcons.musicNotes, color: Colors.white, size: 15),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
@@ -999,7 +999,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
           child: const SizedBox(
             width: 38,
             height: 38,
-            child: Center(child: Icon(Icons.more_vert_rounded, color: Colors.white, size: 22)),
+            child: Center(child: Icon(DotifyIcons.moreDotsBold, color: Colors.white, size: 19)),
           ),
         ),
       ],
@@ -1029,8 +1029,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                   player.toggleRepeat();
                 },
                 icon: Icon(
-                  player.loopMode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                  size: 22,
+                  player.loopMode == LoopMode.one ? DotifyIcons.repeatOne : DotifyIcons.repeat,
+                  size: 21,
                   color: loopOn ? Colors.white : Colors.white.withValues(alpha: 0.48),
                 ),
               ),
@@ -1039,7 +1039,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                   HapticFeedback.lightImpact();
                   player.prev();
                 },
-                icon: const SolarIcon('skip-previous-bold', size: 24, color: Colors.white),
+                icon: const Icon(DotifyIcons.skipPrevBold, size: 23, color: Colors.white),
               ),
               GestureDetector(
                 onTap: () {
@@ -1056,9 +1056,9 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                             height: 24,
                             child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
                           )
-                        : SolarIcon(
-                            player.isPlaying ? 'pause-bold' : 'play-bold',
-                            size: 32,
+                        : Icon(
+                            player.isPlaying ? DotifyIcons.pauseBold : DotifyIcons.playBold,
+                            size: 30,
                             color: Colors.white,
                           ),
                   ),
@@ -1069,15 +1069,15 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                   HapticFeedback.lightImpact();
                   player.next();
                 },
-                icon: const SolarIcon('skip-next-bold', size: 24, color: Colors.white),
+                icon: const Icon(DotifyIcons.skipNextBold, size: 23, color: Colors.white),
               ),
               IconButton(
                 onPressed: () {
                   HapticFeedback.selectionClick();
                   player.toggleShuffle();
                 },
-                icon: SolarIcon(
-                  'shuffle-linear',
+                icon: Icon(
+                  DotifyIcons.shuffle,
                   size: 21,
                   color: player.shuffle ? Colors.white : Colors.white.withValues(alpha: 0.48),
                 ),
