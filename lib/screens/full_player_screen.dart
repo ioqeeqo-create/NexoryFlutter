@@ -826,15 +826,14 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                                   ),
                                   onTap: () async {
                                     HapticFeedback.lightImpact();
-                                    final ok = await player.findAndPlayUncensored(track);
-                                    if (mounted) {
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(ok ? 'Найдена версия без цензуры' : 'Альтернатива не найдена'),
-                                          duration: const Duration(seconds: 2),
-                                        ),
-                                      );
-                                    }
+                                    final messenger = ScaffoldMessenger.of(context);
+                                    final alt = await player.findAndPlayUncensored(track);
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(alt != null ? 'Найдена версия без цензуры' : 'Альтернатива не найдена'),
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
                                   },
                                 ),
                               ],
@@ -1018,7 +1017,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
               IconButton(
                 onPressed: () {
                   HapticFeedback.selectionClick();
-                  player.cycleLoop();
+                  player.toggleRepeat();
                 },
                 icon: Icon(
                   player.loopMode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
@@ -1219,7 +1218,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
   /// Authentic Dotify Progressive-Blur Synced Karaoke (frames 02:05, 02:10, 02:13, 02:15)
   Widget _buildKaraokeView(NexoryPlayer player) {
     final lyr = player.lyrics;
-    if (!lyr.hasAny) {
+    if (lyr.synced.isEmpty && lyr.plain.trim().isEmpty) {
       return Center(
         child: Text(
           'Текст для этого трека не найден',
@@ -1228,11 +1227,11 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
       );
     }
 
-    if (lyr.isSynced) {
+    if (lyr.synced.isNotEmpty) {
       final posSec = player.position.inMilliseconds / 1000.0;
       int activeIdx = 0;
-      for (int i = 0; i < lyr.lines.length; i++) {
-        if (lyr.lines[i].timeSec <= posSec + 0.15) activeIdx = i;
+      for (int i = 0; i < lyr.synced.length; i++) {
+        if (lyr.synced[i].timeSec <= posSec + 0.15) activeIdx = i;
       }
       if (activeIdx != _lastLyricIdx) {
         _lastLyricIdx = activeIdx;
@@ -1257,9 +1256,9 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
           child: ListView.builder(
             controller: _lyricsScroll,
             padding: const EdgeInsets.symmetric(vertical: 90, horizontal: 4),
-            itemCount: lyr.lines.length,
+            itemCount: lyr.synced.length,
             itemBuilder: (_, i) {
-              final line = lyr.lines[i];
+              final line = lyr.synced[i];
               final dist = (i - activeIdx).abs();
               final isActive = i == activeIdx;
               final blurSigma = isActive ? 0.0 : (dist * 1.45).clamp(0.8, 5.0);
@@ -1297,7 +1296,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 4),
       child: Text(
-        lyr.plainText,
+        lyr.plain,
         style: TextStyle(
           color: Colors.white.withValues(alpha: 0.88),
           fontSize: 19,

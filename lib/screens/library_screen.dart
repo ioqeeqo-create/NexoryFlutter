@@ -1085,11 +1085,14 @@ class _DotifyImportScreenState extends State<_DotifyImportScreen> {
                     _importing = true;
                     _status = 'Ищу треки из списка...';
                   });
+                  final api = context.read<NexoryApi>();
+                  final store = context.read<NexoryStore>();
+                  final nav = Navigator.of(context);
                   try {
-                    final pl = await context.read<NexoryApi>().importFromTextList(raw, name: nameCtrl.text.trim());
+                    final pl = await api.importFromTextList(raw, name: nameCtrl.text.trim());
                     if (pl.tracks.isNotEmpty) {
-                      context.read<NexoryStore>().addPlaylist(pl.name, tracks: pl.tracks, coverData: pl.coverData);
-                      if (mounted) Navigator.of(context).pop();
+                      store.addPlaylist(pl.name, tracks: pl.tracks, coverData: pl.coverData);
+                      if (mounted) nav.pop();
                     } else {
                       setState(() => _status = 'Ни одного трека не найдено');
                     }
