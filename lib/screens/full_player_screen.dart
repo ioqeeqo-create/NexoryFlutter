@@ -34,7 +34,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
   late final AnimationController _bgCtrl;
   final ScrollController _lyricsScroll = ScrollController();
 
-  int _lastLyricIdx = -1;
   bool _showLyrics = false;
   double _dragY = 0;
   bool _isDragging = false;
@@ -1165,79 +1164,90 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
   }
 
   Widget _buildBackground(Track track, String mode) {
+    final hasCover = (track.cover ?? '').isNotEmpty;
     if (mode == 'standard' || mode == 'dim') {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          if ((track.cover ?? '').isNotEmpty)
-            Opacity(
-              opacity: mode == 'dim' ? 0.28 : 0.16,
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-                child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+      return RepaintBoundary(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasCover)
+              Opacity(
+                opacity: mode == 'dim' ? 0.28 : 0.16,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 36, sigmaY: 36),
+                  child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+                ),
               ),
-            ),
-          Container(color: Colors.black.withValues(alpha: 0.62)),
-        ],
+            Container(color: Colors.black.withValues(alpha: 0.62)),
+          ],
+        ),
       );
     }
 
     if (mode == 'blur') {
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          if ((track.cover ?? '').isNotEmpty)
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 52, sigmaY: 52),
-              child: NexoryCover(url: track.cover, fit: BoxFit.cover),
-            ),
-          Container(color: Colors.black.withValues(alpha: 0.44)),
-        ],
+      return RepaintBoundary(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasCover)
+              ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+                child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+              ),
+            Container(color: Colors.black.withValues(alpha: 0.44)),
+          ],
+        ),
       );
     }
 
-    // Animated / Blob breathing cover background (frames 02:01 – 02:20)
-    return AnimatedBuilder(
-      animation: _bgCtrl,
-      builder: (_, __) {
-        final a = _bgCtrl.value * math.pi * 2;
-        final dx = math.sin(a) * 26;
-        final dy = math.cos(a * 0.8) * 22;
-        final scale = 1.24 + 0.08 * math.sin(a * 1.4);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if ((track.cover ?? '').isNotEmpty)
-              Transform.translate(
-                offset: Offset(dx, dy),
-                child: Transform.scale(
-                  scale: scale,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: mode == 'blob' ? 75 : 54, sigmaY: mode == 'blob' ? 75 : 54),
-                    child: NexoryCover(url: track.cover, fit: BoxFit.cover),
-                  ),
-                ),
-              ),
-            Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.18),
-                    Colors.black.withValues(alpha: 0.48),
-                    Colors.black.withValues(alpha: 0.72),
-                  ],
-                ),
-              ),
+    // Cached pre-blurred GPU texture: rasterized ONCE per cover inside RepaintBoundary,
+    // then animated at 120 FPS via pure Transform (zero per-frame GPU re-blurring!)
+    final blurredCover = hasCover
+        ? RepaintBoundary(
+            key: ValueKey('bg_${track.key}_$mode'),
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: mode == 'blob' ? 48 : 38, sigmaY: mode == 'blob' ? 48 : 38),
+              child: NexoryCover(url: track.cover, fit: BoxFit.cover),
             ),
-          ],
-        );
-      },
+          )
+        : const SizedBox.shrink();
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hasCover)
+          AnimatedBuilder(
+            animation: _bgCtrl,
+            child: blurredCover,
+            builder: (_, child) {
+              final a = _bgCtrl.value * math.pi * 2;
+              final dx = math.sin(a) * 22;
+              final dy = math.cos(a * 0.8) * 18;
+              final scale = 1.22 + 0.06 * math.sin(a * 1.4);
+              return Transform.translate(
+                offset: Offset(dx, dy),
+                child: Transform.scale(scale: scale, child: child),
+              );
+            },
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x2E000000),
+                Color(0x7A000000),
+                Color(0xB8000000),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
-  /// Authentic Dotify Progressive-Blur Synced Karaoke (frames 02:05, 02:10, 02:13, 02:15)
+  /// Smooth 120fps Synced Karaoke (interpolated playback clock + zero per-line GPU blur bottleneck!)
   Widget _buildKaraokeView(NexoryPlayer player) {
     final lyr = player.lyrics;
     if (lyr.synced.isEmpty && lyr.plain.trim().isEmpty) {
@@ -1250,104 +1260,21 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     }
 
     if (lyr.synced.isNotEmpty) {
-      final posSec = player.position.inMilliseconds / 1000.0;
-      int activeIdx = 0;
-      for (int i = 0; i < lyr.synced.length; i++) {
-        if (lyr.synced[i].timeSec <= posSec + 0.15) activeIdx = i;
-      }
-      if (activeIdx != _lastLyricIdx) {
-        _lastLyricIdx = activeIdx;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_lyricsScroll.hasClients) {
-            final target = (activeIdx * 66.0 - 150.0).clamp(0.0, _lyricsScroll.position.maxScrollExtent);
-            _lyricsScroll.animateTo(target, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
-          }
-        });
-      }
-
-      return GestureDetector(
+      return _SmoothKaraokeList(
+        lines: lyr.synced,
+        basePosition: player.position,
+        duration: player.duration,
+        isPlaying: player.isPlaying,
+        speed: player.store.playbackSpeed,
+        fontFamily: context.read<NexoryStore>().fontFamily,
+        scrollController: _lyricsScroll,
+        onSeek: player.seek,
         onLongPress: () => _openAudioFxSheet(context),
-        child: ShaderMask(
-          shaderCallback: (rect) => const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0.0, 0.12, 0.86, 1.0],
-            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-          ).createShader(rect),
-          blendMode: BlendMode.dstIn,
-          child: ListView.builder(
-            controller: _lyricsScroll,
-            padding: const EdgeInsets.symmetric(vertical: 90, horizontal: 4),
-            itemCount: lyr.synced.length,
-            itemBuilder: (_, i) {
-              final line = lyr.synced[i];
-              final dist = (i - activeIdx).abs();
-              final isActive = i == activeIdx;
-              final blurSigma = isActive ? 0.0 : (dist * 1.45).clamp(0.8, 5.0);
-              final opacity = isActive ? 1.0 : (0.46 - dist * 0.07).clamp(0.16, 0.46);
-              final fontFam = context.read<NexoryStore>().fontFamily;
-
-              Widget lineWidget;
-              if (isActive) {
-                final nextSec = (i + 1 < lyr.synced.length)
-                    ? lyr.synced[i + 1].timeSec
-                    : (player.duration.inMilliseconds / 1000.0).clamp(line.timeSec + 3.0, line.timeSec + 8.0);
-                final spanDur = (nextSec - line.timeSec).clamp(0.6, 12.0);
-                final lineProgress = ((posSec - line.timeSec) / spanDur).clamp(0.0, 1.0);
-                final words = line.text.split(' ');
-                final litWords = (lineProgress * words.length + 0.6).floor().clamp(1, words.length);
-                lineWidget = Text.rich(
-                  TextSpan(
-                    children: [
-                      for (int w = 0; w < words.length; w++)
-                        TextSpan(
-                          text: w == words.length - 1 ? words[w] : '${words[w]} ',
-                          style: TextStyle(
-                            fontFamily: fontFam,
-                            color: Colors.white.withValues(alpha: w < litWords ? 1.0 : 0.42),
-                            fontSize: 23.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.25,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              } else {
-                lineWidget = Text(
-                  line.text,
-                  style: TextStyle(
-                    fontFamily: fontFam,
-                    color: Colors.white.withValues(alpha: opacity),
-                    fontSize: 21.0,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
-                );
-              }
-
-              return GestureDetector(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  player.seek(Duration(milliseconds: (line.timeSec * 1000).round()));
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: isActive
-                      ? lineWidget
-                      : ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                          child: lineWidget,
-                        ),
-                ),
-              );
-            },
-          ),
-        ),
       );
     }
 
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 4),
       child: Text(
         lyr.plain,
@@ -1356,6 +1283,195 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
           fontSize: 19,
           fontWeight: FontWeight.w600,
           height: 1.5,
+        ),
+      ),
+    );
+  }
+}
+
+/// Dedicated 120fps Karaoke widget:
+/// - Interpolates playback position smoothly at display refresh rate between 200ms just_audio ticks
+/// - Zero stacked ImageFiltered GPU blur saveLayers per line -> butter-smooth 120fps scroll & highlight
+class _SmoothKaraokeList extends StatefulWidget {
+  final List<LyricLine> lines;
+  final Duration basePosition;
+  final Duration duration;
+  final bool isPlaying;
+  final double speed;
+  final String fontFamily;
+  final ScrollController scrollController;
+  final ValueChanged<Duration> onSeek;
+  final VoidCallback onLongPress;
+
+  const _SmoothKaraokeList({
+    required this.lines,
+    required this.basePosition,
+    required this.duration,
+    required this.isPlaying,
+    required this.speed,
+    required this.fontFamily,
+    required this.scrollController,
+    required this.onSeek,
+    required this.onLongPress,
+  });
+
+  @override
+  State<_SmoothKaraokeList> createState() => _SmoothKaraokeListState();
+}
+
+class _SmoothKaraokeListState extends State<_SmoothKaraokeList> with SingleTickerProviderStateMixin {
+  late final AnimationController _ticker;
+  DateTime _anchorTime = DateTime.now();
+  int _anchorMs = 0;
+  int _lastActiveIdx = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _anchorMs = widget.basePosition.inMilliseconds;
+    _anchorTime = DateTime.now();
+    _ticker = AnimationController(vsync: this, duration: const Duration(days: 1));
+    if (widget.isPlaying) _ticker.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SmoothKaraokeList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.basePosition != oldWidget.basePosition) {
+      _anchorMs = widget.basePosition.inMilliseconds;
+      _anchorTime = DateTime.now();
+    }
+    if (widget.isPlaying && !_ticker.isAnimating) {
+      _anchorTime = DateTime.now();
+      _ticker.repeat();
+    } else if (!widget.isPlaying && _ticker.isAnimating) {
+      _anchorMs = (_currentPosSec() * 1000).round();
+      _ticker.stop();
+    }
+  }
+
+  double _currentPosSec() {
+    if (!widget.isPlaying) return _anchorMs / 1000.0;
+    final dt = DateTime.now().difference(_anchorTime).inMilliseconds;
+    return (_anchorMs + dt * widget.speed) / 1000.0;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onLongPress: widget.onLongPress,
+      child: RepaintBoundary(
+        child: ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.10, 0.88, 1.0],
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: AnimatedBuilder(
+            animation: _ticker,
+            builder: (_, __) {
+              final posSec = _currentPosSec();
+              int activeIdx = 0;
+              for (int i = 0; i < widget.lines.length; i++) {
+                if (widget.lines[i].timeSec <= posSec + 0.12) activeIdx = i;
+              }
+              if (activeIdx != _lastActiveIdx) {
+                _lastActiveIdx = activeIdx;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (widget.scrollController.hasClients) {
+                    final target = (activeIdx * 66.0 - 150.0)
+                        .clamp(0.0, widget.scrollController.position.maxScrollExtent);
+                    widget.scrollController.animateTo(
+                      target,
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                    );
+                  }
+                });
+              }
+
+              return ListView.builder(
+                controller: widget.scrollController,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(vertical: 92, horizontal: 4),
+                itemCount: widget.lines.length,
+                itemBuilder: (_, i) {
+                  final line = widget.lines[i];
+                  final dist = (i - activeIdx).abs();
+                  final isActive = i == activeIdx;
+
+                  if (isActive) {
+                    final nextSec = (i + 1 < widget.lines.length)
+                        ? widget.lines[i + 1].timeSec
+                        : (widget.duration.inMilliseconds / 1000.0).clamp(line.timeSec + 3.0, line.timeSec + 8.0);
+                    final spanDur = (nextSec - line.timeSec).clamp(0.6, 12.0);
+                    final lineProgress = ((posSec - line.timeSec) / spanDur).clamp(0.0, 1.0);
+                    final words = line.text.split(' ');
+                    final exactWordPos = lineProgress * words.length;
+
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        widget.onSeek(Duration(milliseconds: (line.timeSec * 1000).round()));
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              for (int w = 0; w < words.length; w++)
+                                TextSpan(
+                                  text: w == words.length - 1 ? words[w] : '${words[w]} ',
+                                  style: TextStyle(
+                                    fontFamily: widget.fontFamily,
+                                    color: Colors.white.withValues(
+                                      alpha: (0.40 + ((exactWordPos - w + 0.5).clamp(0.0, 1.0) * 0.60)),
+                                    ),
+                                    fontSize: 24.0,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.24,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+
+                  // Fast, crisp depth hierarchy without expensive GPU blur layers per line
+                  final opacity = (0.38 - dist * 0.065).clamp(0.14, 0.38);
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      widget.onSeek(Duration(milliseconds: (line.timeSec * 1000).round()));
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Text(
+                        line.text,
+                        style: TextStyle(
+                          fontFamily: widget.fontFamily,
+                          color: Colors.white.withValues(alpha: opacity),
+                          fontSize: 21.0,
+                          fontWeight: FontWeight.w600,
+                          height: 1.24,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
         ),
       ),
     );
