@@ -1,60 +1,1913 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../services/nexory_api.dart';
-import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import '../widgets/solar_icon.dart';
 
-class SettingsScreen extends StatefulWidget {
+/// Authentic Dotify Mobile Settings Root (frames 00:40 – 01:58):
+/// Grouped matte dark cards with native iOS CupertinoPageRoute sub-pages,
+/// centered title pill headers, wireframe visual previews, all 11 Dotify themes,
+/// glass sliders, player/mini-player/gesture visual editors, and independent 5-platform services.
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  void _push(BuildContext context, Widget page) {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => page));
+  }
+
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    final connectedCount = [
+      store.yandexToken.isNotEmpty,
+      store.hasSpotify,
+      true, // Deezer zero-config
+      true, // SoundCloud zero-config
+      store.vkToken.isNotEmpty,
+    ].where((x) => x).length;
+
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 175),
+        children: [
+          // Clean local status header (no Dotify cloud account bloat!)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: card,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.asset('assets/images/nexory-icon.png', width: 48, height: 48),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Nexory Mobile', style: store.headingStyle(17)),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Локальный режим · $connectedCount/5 площадок активны',
+                        style: TextStyle(color: muted, fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 22),
+          _sectionHeader('Приложение', muted),
+          _groupCard(card, [
+            _navRow(
+              icon: const SolarIcon('settings-linear', size: 21, color: Colors.white),
+              title: 'Основные',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _GeneralSettingsPage()),
+            ),
+            _navRow(
+              icon: const SolarIcon('volume-loud-linear', size: 21, color: Colors.white),
+              title: 'Аудио',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _AudioSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.storage_rounded, size: 21, color: fg),
+              title: 'Кэш',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _CacheSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.public_rounded, size: 21, color: fg),
+              title: 'Прокси',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ProxySettingsPage()),
+            ),
+          ], fg),
+
+          const SizedBox(height: 22),
+          _sectionHeader('Интерфейс', muted),
+          _groupCard(card, [
+            _navRow(
+              icon: Icon(Icons.dashboard_outlined, size: 21, color: fg),
+              title: 'Вид',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _AppearanceSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.grid_view_rounded, size: 21, color: fg),
+              title: 'Плеер',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _PlayerSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.picture_in_picture_alt_rounded, size: 21, color: fg),
+              title: 'Мини плеер',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _MiniPlayerSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.touch_app_outlined, size: 21, color: fg),
+              title: 'Жесты',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _GesturesSettingsPage()),
+            ),
+            _navRow(
+              icon: Icon(Icons.tune_rounded, size: 21, color: fg),
+              title: 'Кастомизация',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _CustomizationSettingsPage()),
+            ),
+          ], fg),
+
+          const SizedBox(height: 22),
+          _sectionHeader('Сервисы и площадки', muted),
+          _groupCard(card, [
+            _navRow(
+              icon: Image.asset('assets/images/source-yandex-music.png', width: 22, height: 22),
+              title: 'Яндекс Музыка',
+              trailingText: store.yandexToken.isNotEmpty ? (store.yandexUser.isNotEmpty ? store.yandexUser : 'Подкл.') : 'Не подключено',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ServicesSettingsPage(initialFocus: 'yandex')),
+            ),
+            _navRow(
+              icon: SvgPicture.asset('assets/images/source-spotify.svg', width: 22, height: 22),
+              title: 'Spotify',
+              trailingText: store.hasSpotify ? 'Подкл.' : 'Ключ API',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ServicesSettingsPage(initialFocus: 'spotify')),
+            ),
+            _navRow(
+              icon: SvgPicture.asset('assets/images/source-deezer.svg', width: 22, height: 22),
+              title: 'Deezer',
+              trailingText: store.deezerArl.isNotEmpty ? 'ARL' : 'Авто',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ServicesSettingsPage(initialFocus: 'deezer')),
+            ),
+            _navRow(
+              icon: Image.asset('assets/images/source-soundcloud.png', width: 22, height: 22),
+              title: 'SoundCloud',
+              trailingText: store.scClientId.isNotEmpty ? 'Свой CID' : 'Авто',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ServicesSettingsPage(initialFocus: 'soundcloud')),
+            ),
+            _navRow(
+              icon: Image.asset('assets/images/source-vk.png', width: 22, height: 22),
+              title: 'VK Музыка',
+              trailingText: store.vkToken.isNotEmpty ? 'Подкл.' : 'Токен',
+              fg: fg,
+              muted: muted,
+              onTap: () => _push(context, const _ServicesSettingsPage(initialFocus: 'vk')),
+            ),
+          ], fg),
+        ],
+      ),
+    );
+  }
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
-  String? _subPage; // null | 'appearance' | 'player' | 'audio' | 'mini' | 'services'
-  double _subDragX = 0;
-  bool _subDragging = false;
+// ============================================================================
+// Shared Dotify Settings Scaffold & UI Primitives
+// ============================================================================
 
-  final _searchCtrl = TextEditingController();
-  String _searchQuery = '';
-  final _ymCtrl = TextEditingController();
-  final _vkCtrl = TextEditingController();
-  final _scCtrl = TextEditingController();
-  final _spCtrl = TextEditingController();
-  final _dzCtrl = TextEditingController();
-  final _gwUrlCtrl = TextEditingController();
-  final _gwSecCtrl = TextEditingController();
-  String? _serviceMsg;
-  bool _serviceOk = false;
+Widget _sectionHeader(String title, Color muted) => Padding(
+      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+      child: Text(title, style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w500)),
+    );
+
+Widget _groupCard(Color card, List<Widget> children, Color fg) {
+  final spaced = <Widget>[];
+  for (int i = 0; i < children.length; i++) {
+    spaced.add(children[i]);
+    if (i < children.length - 1) {
+      spaced.add(Divider(height: 1, thickness: 0.5, indent: 50, color: fg.withValues(alpha: 0.06)));
+    }
+  }
+  return Container(
+    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+    clipBehavior: Clip.antiAlias,
+    child: Column(children: spaced),
+  );
+}
+
+Widget _navRow({
+  required Widget icon,
+  required String title,
+  String? subtitle,
+  String? trailingText,
+  required Color fg,
+  required Color muted,
+  required VoidCallback onTap,
+}) {
+  return InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          SizedBox(width: 24, height: 24, child: Center(child: icon)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: TextStyle(color: fg, fontSize: 15.5, fontWeight: FontWeight.w500)),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(subtitle, style: TextStyle(color: muted, fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+          if (trailingText != null) ...[
+            Text(trailingText, style: TextStyle(color: muted, fontSize: 13)),
+            const SizedBox(width: 6),
+          ],
+          Icon(Icons.chevron_right_rounded, color: muted, size: 20),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Authentic Dotify Sub-page Scaffold with `<` circular back button + centered title pill (00:41, 00:56, 01:03, 01:33)
+class _DotifySubPage extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const _DotifySubPage({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final card = store.cardColor;
+
+    return Scaffold(
+      backgroundColor: store.bgColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: card, shape: BoxShape.circle),
+                      child: Icon(Icons.chevron_left_rounded, color: fg, size: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(999)),
+                      child: Text(title, style: TextStyle(color: fg, fontSize: 15.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                children: children,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _dotifySwitchRow({
+  required String title,
+  String? subtitle,
+  Widget? leading,
+  required bool value,
+  required Color fg,
+  required Color muted,
+  required ValueChanged<bool> onChanged,
+}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+    child: Row(
+      children: [
+        if (leading != null) ...[
+          SizedBox(width: 24, height: 24, child: Center(child: leading)),
+          const SizedBox(width: 14),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500)),
+              if (subtitle != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(subtitle, style: TextStyle(color: muted, fontSize: 12)),
+                ),
+            ],
+          ),
+        ),
+        CupertinoSwitch(
+          value: value,
+          activeTrackColor: Colors.white,
+          thumbColor: value ? Colors.black : Colors.white,
+          inactiveTrackColor: Colors.white24,
+          onChanged: (v) {
+            HapticFeedback.selectionClick();
+            onChanged(v);
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+// ============================================================================
+// 1. Основные (frames 00:41 – 00:53)
+// ============================================================================
+
+class _GeneralSettingsPage extends StatelessWidget {
+  const _GeneralSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const platformNames = {
+      'auto': 'Авто',
+      'yandex': 'Yandex',
+      'spotify': 'Spotify',
+      'deezer': 'Deezer',
+      'soundcloud': 'SoundCloud',
+      'vk': 'VK',
+    };
+
+    return _DotifySubPage(
+      title: 'Основные',
+      children: [
+        _sectionHeader('Основные', muted),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.layers_outlined, size: 20, color: fg),
+            title: 'Платформа',
+            subtitle: 'Откуда «Мой вкус» и рекомендации',
+            trailingText: platformNames[store.defaultPlatform] ?? 'Авто',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: platformNames.entries.map((e) => (e.key, e.value)).toList(),
+              current: store.defaultPlatform,
+              onPick: (v) => store.update(() => store.defaultPlatform = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.playlist_add_rounded, size: 20, color: fg),
+            title: 'Куда добавлять треки',
+            subtitle: 'Куда встаёт трек, добавленный в плейлист',
+            trailingText: store.addTrackPosition == 'end' ? 'В конец' : 'В начало',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('start', 'В начало'), ('end', 'В конец')],
+              current: store.addTrackPosition,
+              onPick: (v) => store.update(() => store.addTrackPosition = v),
+            ),
+          ),
+        ], fg),
+
+        // Restore on launch with live animated preview (frames 00:46 – 00:53!)
+        const SizedBox(height: 22),
+        _sectionHeader('Восстановление при запуске', muted),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            children: [
+              // Animated skeleton preview showing queue & mini-player state!
+              Container(
+                height: 112,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Queue lines
+                    AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: (store.restoreOnLaunch == 'queue' || store.restoreOnLaunch == 'track_queue') ? 1.0 : 0.22,
+                      child: Column(
+                        children: [
+                          Container(height: 8, decoration: BoxDecoration(color: fg.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(4))),
+                          const SizedBox(height: 6),
+                          Container(height: 8, width: 220, decoration: BoxDecoration(color: fg.withValues(alpha: 0.30), borderRadius: BorderRadius.circular(4))),
+                        ],
+                      ),
+                    ),
+                    // Mini-player bar
+                    AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: (store.restoreOnLaunch == 'track' || store.restoreOnLaunch == 'track_queue') ? 1.0 : 0.22,
+                      child: Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: fg.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(width: 22, height: 22, decoration: BoxDecoration(color: fg.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(6))),
+                            const SizedBox(width: 10),
+                            Expanded(child: Container(height: 7, decoration: BoxDecoration(color: fg.withValues(alpha: 0.30), borderRadius: BorderRadius.circular(4)))),
+                            const SizedBox(width: 16),
+                            Icon(Icons.play_arrow_rounded, size: 18, color: fg),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 38,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: const [
+                    ('none', 'Ничего'),
+                    ('track', 'Трек'),
+                    ('queue', 'Очередь'),
+                    ('track_queue', 'Трек и очередь'),
+                  ].map((item) {
+                    final active = store.restoreOnLaunch == item.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          store.update(() => store.restoreOnLaunch = item.$1);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: active ? fg : fg.withValues(alpha: 0.07),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            item.$2,
+                            style: TextStyle(
+                              color: active ? (store.isLight ? Colors.white : Colors.black) : muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 22),
+        _sectionHeader('Плеер', muted),
+        _groupCard(card, [
+          _dotifySwitchRow(
+            title: 'Продолжать очередь',
+            subtitle: 'Когда очередь закончится, дальше играет подборка по ней',
+            value: store.continueQueue,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.continueQueue = v),
+          ),
+        ], fg),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 2. Аудио (frames 00:56 – 00:58)
+// ============================================================================
+
+class _AudioSettingsPage extends StatelessWidget {
+  const _AudioSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const qualities = [
+      ('medium', 'Среднее', '256 kbps'),
+      ('high', 'Высокое', '320 kbps'),
+      ('lossless', 'Максимальное', 'от 1411 кбит/с (FLAC)'),
+    ];
+
+    return _DotifySubPage(
+      title: 'Аудио',
+      children: [
+        _sectionHeader('Качество звука', muted),
+        _groupCard(
+          card,
+          qualities.map((q) {
+            final active = store.audioQuality == q.$1;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.audioQuality = q.$1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    Icon(Icons.graphic_eq_rounded, size: 22, color: active ? fg : muted),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(q.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500)),
+                          Text(q.$3, style: TextStyle(color: muted, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+          fg,
+        ),
+        const SizedBox(height: 22),
+        _sectionHeader('Бесшовное воспроизведение', muted),
+        _groupCard(card, [
+          _dotifySwitchRow(
+            leading: Icon(Icons.all_inclusive_rounded, size: 20, color: fg),
+            title: 'Бесшовное воспроизведение',
+            subtitle: 'Без пауз между треками',
+            value: store.gaplessPlayback,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.gaplessPlayback = v),
+          ),
+          _dotifySwitchRow(
+            leading: Icon(Icons.compare_arrows_rounded, size: 20, color: fg),
+            title: 'Кроссфейд',
+            subtitle: 'Трек тает в следующий',
+            value: store.crossfadeEnabled,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.crossfadeEnabled = v),
+          ),
+        ], fg),
+        const SizedBox(height: 22),
+        _sectionHeader('Нормализация и цензура', muted),
+        _groupCard(card, [
+          _dotifySwitchRow(
+            leading: Icon(Icons.equalizer_rounded, size: 20, color: fg),
+            title: 'Нормализация громкости',
+            subtitle: 'Одинаковая громкость треков',
+            value: store.loudnessNorm,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.loudnessNorm = v),
+          ),
+          _dotifySwitchRow(
+            leading: Icon(Icons.explicit_outlined, size: 20, color: fg),
+            title: 'Режим без цензуры',
+            subtitle: 'Авто-поиск оригинала на других площадках, если трек зацензурен или недоступен',
+            value: store.uncensoredFallback,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.uncensoredFallback = v),
+          ),
+          _dotifySwitchRow(
+            leading: Icon(Icons.headphones_rounded, size: 20, color: fg),
+            title: 'Музыка после закрытия',
+            subtitle: 'Играет дальше, когда смахиваете приложение',
+            value: store.playAfterClose,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.playAfterClose = v),
+          ),
+        ], fg),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 3. Вид — Appearance (frames 01:03 – 01:30!)
+// ============================================================================
+
+class _AppearanceSettingsPage extends StatelessWidget {
+  const _AppearanceSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const fontNames = {
+      'MedeoSans': 'Medeo Sans',
+      'RobotoFlex': 'Roboto Flex',
+      'Inter': 'Inter',
+      'MinecraftRus': 'Minecraft',
+      'Unbounded': 'Unbounded',
+    };
+    const tabStyleNames = {
+      'standard': ('Стандартный', 'Панель во всю нижнюю кромку'),
+      'rounded': ('Закруглённый', 'Та же панель со скруглёнными верхними углами'),
+      'floating': ('Плавающий', 'Панель парит над кромкой'),
+      'compact': ('Компактный', 'Меньшая и узкая панель над кромкой'),
+    };
+    const glassNames = {
+      'balance': 'Баланс',
+      'ultra': 'Ультра',
+      'none': 'Без блюра',
+    };
+
+    return _DotifySubPage(
+      title: 'Вид',
+      children: [
+        // 1. Режим темы — 3 wireframe cards (Системная / Тёмная / Светлая) — frame 01:03
+        _sectionHeader('Режим темы', muted),
+        Row(
+          children: [
+            _themeModeCard(
+              label: 'Системная',
+              active: store.themeMode == 'system',
+              topLeftBg: Colors.white,
+              bottomRightBg: const Color(0xFF1D1D22),
+              fg: fg,
+              muted: muted,
+              onTap: () => store.update(() => store.themeMode = 'system'),
+            ),
+            const SizedBox(width: 10),
+            _themeModeCard(
+              label: 'Тёмная',
+              active: store.themeMode == 'dark',
+              topLeftBg: const Color(0xFF1C1C20),
+              bottomRightBg: const Color(0xFF1C1C20),
+              fg: fg,
+              muted: muted,
+              onTap: () => store.update(() => store.themeMode = 'dark'),
+            ),
+            const SizedBox(width: 10),
+            _themeModeCard(
+              label: 'Светлая',
+              active: store.themeMode == 'light',
+              topLeftBg: const Color(0xFFE5E6EB),
+              bottomRightBg: const Color(0xFFE5E6EB),
+              fg: fg,
+              muted: muted,
+              onTap: () => store.update(() => store.themeMode = 'light'),
+            ),
+          ],
+        ),
+
+        // 2. Тема — 11 Dotify themes in 4-column swatch grid (frames 01:03 – 01:06!)
+        const SizedBox(height: 22),
+        _sectionHeader('Тема', muted),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 12,
+            childAspectRatio: 0.96,
+          ),
+          itemCount: kDotifyThemes.length,
+          itemBuilder: (_, i) {
+            final t = kDotifyThemes[i];
+            final active = store.themePreset == t.id;
+            return GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.themePreset = t.id);
+              },
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: t.bgDark,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: active ? fg : fg.withValues(alpha: 0.12),
+                          width: active ? 2.0 : 0.8,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            height: 6,
+                            width: 32,
+                            decoration: BoxDecoration(color: t.swatchTop, borderRadius: BorderRadius.circular(3)),
+                          ),
+                          const SizedBox(height: 5),
+                          Container(
+                            height: 6,
+                            width: 44,
+                            decoration: BoxDecoration(color: t.swatchMid, borderRadius: BorderRadius.circular(3)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    t.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? fg : muted,
+                      fontSize: 11.5,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+
+        // 3. Стиль вкладок / Показывать площадки / Шрифт / Размер шрифта (frames 01:08 – 01:10)
+        const SizedBox(height: 22),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.space_bar_rounded, size: 20, color: fg),
+            title: 'Стиль вкладок',
+            subtitle: tabStyleNames[store.tabStyle]?.$1 ?? 'Стандартный',
+            fg: fg,
+            muted: muted,
+            onTap: () => _openTabStyleSheet(context, store, tabStyleNames),
+          ),
+          _dotifySwitchRow(
+            title: 'Показывать площадки',
+            subtitle: 'Отображает площадки трека в плеере и карточке',
+            value: store.showPlatformBadges,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.showPlatformBadges = v),
+          ),
+          _navRow(
+            icon: Icon(Icons.font_download_outlined, size: 20, color: fg),
+            title: 'Шрифт',
+            subtitle: 'Шрифт всего приложения',
+            trailingText: fontNames[store.fontFamily] ?? store.fontFamily,
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: fontNames.entries.map((e) => (e.key, e.value)).toList(),
+              current: store.fontFamily,
+              onPick: (v) => store.update(() => store.fontFamily = v),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('Размер шрифта', style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500)),
+                    const Spacer(),
+                    Text('${(14 * store.fontScale).round()}px', style: TextStyle(color: muted, fontSize: 13)),
+                  ],
+                ),
+                Slider(
+                  value: store.fontScale,
+                  min: 0.85,
+                  max: 1.22,
+                  activeColor: fg,
+                  inactiveColor: fg.withValues(alpha: 0.16),
+                  onChanged: (v) => store.update(() => store.fontScale = v),
+                ),
+              ],
+            ),
+          ),
+        ], fg),
+
+        // 4. Прозрачность + Тип стекла + 4 Sliders (frames 01:26 – 01:30!)
+        const SizedBox(height: 18),
+        _groupCard(card, [
+          _dotifySwitchRow(
+            title: 'Прозрачность',
+            subtitle: store.glassEnabled ? 'Включено (${(store.glassOpacity * 100).round()}%)' : 'Выключено',
+            value: store.glassEnabled,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.glassEnabled = v),
+          ),
+          _navRow(
+            icon: Icon(Icons.blur_on_rounded, size: 20, color: fg),
+            title: 'Тип стекла',
+            subtitle: 'Насколько стекло нагружает телефон',
+            trailingText: glassNames[store.glassType] ?? 'Баланс',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('balance', 'Баланс'), ('ultra', 'Ультра'), ('none', 'Без блюра')],
+              current: store.glassType,
+              onPick: (v) => store.update(() => store.glassType = v),
+            ),
+          ),
+          _sliderTile(
+            label: 'Уровень прозрачности',
+            valueLabel: '${(store.glassOpacity * 100).round()}%',
+            value: store.glassOpacity,
+            min: 0.05,
+            max: 0.90,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.glassOpacity = v),
+          ),
+          _sliderTile(
+            label: 'Размытие стекла',
+            valueLabel: '${store.glassBlur.round()}px',
+            value: store.glassBlur,
+            min: 0,
+            max: 40,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.glassBlur = v),
+          ),
+          _sliderTile(
+            label: 'Размытие фона',
+            valueLabel: '${store.bgBlur.round()}px',
+            value: store.bgBlur,
+            min: 0,
+            max: 40,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.bgBlur = v),
+          ),
+          _sliderTile(
+            label: 'Затемнение фона',
+            valueLabel: '${(store.bgDim * 100).round()}%',
+            value: store.bgDim,
+            min: 0.0,
+            max: 0.85,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.bgDim = v),
+          ),
+        ], fg),
+      ],
+    );
+  }
+
+  Widget _themeModeCard({
+    required String label,
+    required bool active,
+    required Color topLeftBg,
+    required Color bottomRightBg,
+    required Color fg,
+    required Color muted,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Column(
+          children: [
+            Container(
+              height: 54,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [topLeftBg, bottomRightBg],
+                  stops: const [0.49, 0.51],
+                ),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: active ? fg : fg.withValues(alpha: 0.14),
+                  width: active ? 2 : 0.8,
+                ),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 28, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(2))),
+                    const SizedBox(height: 5),
+                    Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(2))),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              style: TextStyle(color: active ? fg : muted, fontSize: 12.5, fontWeight: active ? FontWeight.w600 : FontWeight.w400),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openTabStyleSheet(
+    BuildContext context,
+    NexoryStore store,
+    Map<String, (String, String)> tabStyleNames,
+  ) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF111114),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+              const SizedBox(height: 14),
+              for (final e in tabStyleNames.entries)
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    store.update(() => store.tabStyle = e.key);
+                    Navigator.pop(ctx);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 32,
+                          alignment: Alignment.bottomCenter,
+                          padding: EdgeInsets.all(e.key == 'floating' || e.key == 'compact' ? 4 : 0),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF1D1D22),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Container(
+                            height: 10,
+                            width: e.key == 'compact' ? 28 : double.infinity,
+                            decoration: BoxDecoration(
+                              color: Colors.white30,
+                              borderRadius: e.key == 'floating' || e.key == 'compact'
+                                  ? BorderRadius.circular(99)
+                                  : (e.key == 'rounded'
+                                      ? const BorderRadius.vertical(top: Radius.circular(6))
+                                      : BorderRadius.zero),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(e.value.$1, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                              Text(e.value.$2, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        if (store.tabStyle == e.key) const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Widget _sliderTile({
+  required String label,
+  required String valueLabel,
+  required double value,
+  required double min,
+  required double max,
+  required Color fg,
+  required Color muted,
+  required ValueChanged<double> onChanged,
+}) {
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Text(label, style: TextStyle(color: fg, fontSize: 14.5)),
+            const Spacer(),
+            Text(valueLabel, style: TextStyle(color: muted, fontSize: 13)),
+          ],
+        ),
+        Slider(
+          value: value.clamp(min, max),
+          min: min,
+          max: max,
+          activeColor: fg,
+          inactiveColor: fg.withValues(alpha: 0.16),
+          onChanged: onChanged,
+        ),
+      ],
+    ),
+  );
+}
+
+// ============================================================================
+// 4. Плеер (frames 01:33 – 01:36)
+// ============================================================================
+
+class _PlayerSettingsPage extends StatelessWidget {
+  const _PlayerSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const styles = [
+      ('standard', 'Стандартный'),
+      ('vinyl', 'Пластинка'),
+      ('large', 'Большой'),
+    ];
+    const bgs = [
+      ('standard', 'Стандартный'),
+      ('blob', 'Пятно'),
+      ('blur', 'Размытие'),
+      ('dim', 'Затемнение'),
+      ('animated', 'Анимированный'),
+    ];
+    const seekbars = [
+      ('wave', 'Волновой'),
+      ('live', 'Живая волна'),
+      ('classic', 'Классический'),
+      ('thin', 'Тонкий'),
+      ('smooth', 'Плавный'),
+      ('wavy', 'Волнистый'),
+      ('shimmer', 'Переливы'),
+    ];
+
+    return _DotifySubPage(
+      title: 'Плеер',
+      children: [
+        _sectionHeader('Стиль плеера', muted),
+        _groupCard(
+          card,
+          styles.map((s) {
+            final active = store.fpDisplayMode == s.$1;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.fpDisplayMode = s.$1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    _playerMiniThumb(s.$1),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(s.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
+                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+          fg,
+        ),
+
+        const SizedBox(height: 22),
+        _sectionHeader('Фон плеера', muted),
+        _groupCard(
+          card,
+          bgs.map((b) {
+            final active = store.fpBgMode == b.$1;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.fpBgMode = b.$1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    _bgMiniThumb(b.$1),
+                    const SizedBox(width: 14),
+                    Expanded(child: Text(b.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
+                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+          fg,
+        ),
+
+        const SizedBox(height: 22),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.format_align_center_rounded, size: 20, color: fg),
+            title: 'Заголовок',
+            subtitle: 'Где стоит название трека',
+            trailingText: store.fpTitleAlign == 'left' ? 'Слева' : 'По центру',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('center', 'По центру'), ('left', 'Слева')],
+              current: store.fpTitleAlign,
+              onPick: (v) => store.update(() => store.fpTitleAlign = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.graphic_eq_rounded, size: 20, color: fg),
+            title: 'Ползунок',
+            subtitle: 'Вид полосы перемотки',
+            trailingText: seekbars.firstWhere((e) => e.$1 == store.seekbarStyle, orElse: () => seekbars.first).$2,
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: seekbars,
+              current: store.seekbarStyle,
+              onPick: (v) => store.update(() => store.seekbarStyle = v),
+            ),
+          ),
+        ], fg),
+      ],
+    );
+  }
+
+  Widget _playerMiniThumb(String mode) {
+    return Container(
+      width: 42,
+      height: 52,
+      decoration: BoxDecoration(
+        color: const Color(0xFF221E22),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: mode == 'large'
+          ? Column(
+              children: [
+                Expanded(
+                  flex: 6,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFD5B3B8), Color(0xFF2B2326)],
+                      ),
+                    ),
+                  ),
+                ),
+                const Expanded(flex: 4, child: SizedBox()),
+              ],
+            )
+          : Center(
+              child: Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF9F888D),
+                  shape: mode == 'vinyl' ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: mode == 'vinyl' ? null : BorderRadius.circular(5),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _bgMiniThumb(String bg) {
+    return Container(
+      width: 42,
+      height: 52,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: bg == 'animated'
+              ? [const Color(0xFF8C6B73), const Color(0xFF22191E)]
+              : bg == 'blob'
+                  ? [const Color(0xFF5D4A52), const Color(0xFF141418)]
+                  : bg == 'blur'
+                      ? [const Color(0xFF6B5D63), const Color(0xFF2B2528)]
+                      : [const Color(0xFF2C2A2E), const Color(0xFF121215)],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 5. Мини плеер (frames 01:40 – 01:41)
+// ============================================================================
+
+class _MiniPlayerSettingsPage extends StatelessWidget {
+  const _MiniPlayerSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const styles = [
+      ('capsule', 'Капсула'),
+      ('standard', 'Стандартный'),
+      ('minimal', 'Минимализм'),
+      ('deck', 'Колода'),
+    ];
+
+    return _DotifySubPage(
+      title: 'Мини плеер',
+      children: [
+        // Live top preview matching frame 01:40
+        Container(
+          height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(store.miniPlayerStyle == 'capsule' ? 999 : 18),
+          ),
+          child: Row(
+            children: [
+              if (store.miniPlayerStyle != 'minimal') ...[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFB37D87),
+                    borderRadius: BorderRadius.circular(
+                      store.miniCoverShape == 'circle' ? 99 : (store.miniCoverShape == 'square' ? 4 : 9),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(width: 110, height: 8, decoration: BoxDecoration(color: fg.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(4))),
+                    const SizedBox(height: 5),
+                    Container(width: 72, height: 6, decoration: BoxDecoration(color: fg.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4))),
+                  ],
+                ),
+              ),
+              Icon(Icons.play_arrow_rounded, color: fg, size: 22),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 22),
+        _sectionHeader('Стиль', muted),
+        _groupCard(
+          card,
+          styles.map((s) {
+            final active = store.miniPlayerStyle == s.$1;
+            return InkWell(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                store.update(() => store.miniPlayerStyle = s.$1);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(s.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
+                    if (active) Icon(Icons.check_rounded, color: fg, size: 20),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+          fg,
+        ),
+
+        const SizedBox(height: 20),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.color_lens_outlined, size: 20, color: fg),
+            title: 'Фон',
+            subtitle: 'Фон мини-плеера',
+            trailingText: store.miniBgStyle == 'cover' ? 'Обложка' : (store.miniBgStyle == 'transparent' ? 'Прозрачный' : 'Стандартный'),
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('standard', 'Стандартный'), ('cover', 'Обложка'), ('transparent', 'Прозрачный')],
+              current: store.miniBgStyle,
+              onPick: (v) => store.update(() => store.miniBgStyle = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.crop_square_rounded, size: 20, color: fg),
+            title: 'Форма обложки',
+            subtitle: 'Форма обложки в нём',
+            trailingText: store.miniCoverShape == 'circle' ? 'Круглая' : (store.miniCoverShape == 'square' ? 'Квадратная' : 'Закруглённая'),
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('rounded', 'Закруглённая'), ('circle', 'Круглая'), ('square', 'Квадратная')],
+              current: store.miniCoverShape,
+              onPick: (v) => store.update(() => store.miniCoverShape = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.rounded_corner_rounded, size: 20, color: fg),
+            title: 'Скругление границ',
+            subtitle: 'Форма его краёв',
+            trailingText: store.miniCornerRadius == 'pill' ? 'Капсула' : (store.miniCornerRadius == 'sharp' ? 'Острые' : 'Закруглённое'),
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('rounded', 'Закруглённое'), ('pill', 'Капсула'), ('sharp', 'Острые')],
+              current: store.miniCornerRadius,
+              onPick: (v) => store.update(() => store.miniCornerRadius = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.linear_scale_rounded, size: 20, color: fg),
+            title: 'Индикатор прогресса',
+            subtitle: 'Где виден прогресс',
+            trailingText: store.miniProgressStyle == 'fill' ? 'Заливка' : (store.miniProgressStyle == 'none' ? 'Скрыт' : 'Линия внизу'),
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('bottom_line', 'Линия внизу'), ('fill', 'Заливка'), ('none', 'Скрыт')],
+              current: store.miniProgressStyle,
+              onPick: (v) => store.update(() => store.miniProgressStyle = v),
+            ),
+          ),
+        ], fg),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 6. Жесты (frames 01:45 – 01:50!)
+// ============================================================================
+
+class _GesturesSettingsPage extends StatefulWidget {
+  const _GesturesSettingsPage();
+
+  @override
+  State<_GesturesSettingsPage> createState() => _GesturesSettingsPageState();
+}
+
+class _GesturesSettingsPageState extends State<_GesturesSettingsPage> {
+  final Map<String, bool> _rightSelected = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    const tapActions = {
+      'off': 'Отключено',
+      'like': 'Лайк',
+      'play_pause': 'Пауза / Плей',
+      'next': 'Следующий',
+      'prev': 'Предыдущий',
+      'lyrics': 'Текст песни',
+    };
+
+    return _DotifySubPage(
+      title: 'Жесты',
+      children: [
+        _gestureCard(
+          keyId: 'track',
+          title: 'Треки',
+          leftVal: store.gestureTrackLeft,
+          rightVal: store.gestureTrackRight,
+          options: const [('off', 'Отключено'), ('like', 'Лайк'), ('queue', 'В очередь'), ('play_next', 'Следующим')],
+          onChanged: (isRight, val) => store.update(() {
+            if (isRight) {
+              store.gestureTrackRight = val;
+            } else {
+              store.gestureTrackLeft = val;
+            }
+          }),
+          fg: fg,
+          muted: muted,
+          card: card,
+        ),
+        const SizedBox(height: 16),
+        _gestureCard(
+          keyId: 'queue',
+          title: 'Очередь',
+          leftVal: store.gestureQueueLeft,
+          rightVal: store.gestureQueueRight,
+          options: const [('off', 'Отключено'), ('remove', 'Удалить'), ('like', 'Лайк'), ('play_next', 'В начало')],
+          onChanged: (isRight, val) => store.update(() {
+            if (isRight) {
+              store.gestureQueueRight = val;
+            } else {
+              store.gestureQueueLeft = val;
+            }
+          }),
+          fg: fg,
+          muted: muted,
+          card: card,
+        ),
+        const SizedBox(height: 16),
+        _gestureCard(
+          keyId: 'mini',
+          title: 'Мини плеер',
+          leftVal: store.gestureMiniLeft,
+          rightVal: store.gestureMiniRight,
+          options: const [('off', 'Отключено'), ('next', 'Следующий'), ('prev', 'Предыдущий'), ('like', 'Лайк')],
+          onChanged: (isRight, val) => store.update(() {
+            if (isRight) {
+              store.gestureMiniRight = val;
+            } else {
+              store.gestureMiniLeft = val;
+            }
+          }),
+          fg: fg,
+          muted: muted,
+          card: card,
+        ),
+        const SizedBox(height: 16),
+        _gestureCard(
+          keyId: 'player',
+          title: 'Плеер',
+          leftVal: store.gesturePlayerLeft,
+          rightVal: store.gesturePlayerRight,
+          options: const [('off', 'Отключено'), ('next', 'Следующий'), ('prev', 'Предыдущий'), ('like', 'Лайк')],
+          onChanged: (isRight, val) => store.update(() {
+            if (isRight) {
+              store.gesturePlayerRight = val;
+            } else {
+              store.gesturePlayerLeft = val;
+            }
+          }),
+          fg: fg,
+          muted: muted,
+          card: card,
+        ),
+        const SizedBox(height: 22),
+        _sectionHeader('Тапы по обложке', muted),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.touch_app_outlined, size: 20, color: fg),
+            title: 'Двойной тап',
+            subtitle: tapActions[store.coverDoubleTap] ?? 'Лайк',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: tapActions.entries.map((e) => (e.key, e.value)).toList(),
+              current: store.coverDoubleTap,
+              onPick: (v) => store.update(() => store.coverDoubleTap = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(Icons.touch_app_rounded, size: 20, color: fg),
+            title: 'Тройной тап',
+            subtitle: tapActions[store.coverTripleTap] ?? 'Следующий',
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: tapActions.entries.map((e) => (e.key, e.value)).toList(),
+              current: store.coverTripleTap,
+              onPick: (v) => store.update(() => store.coverTripleTap = v),
+            ),
+          ),
+        ], fg),
+      ],
+    );
+  }
+
+  Widget _gestureCard({
+    required String keyId,
+    required String title,
+    required String leftVal,
+    required String rightVal,
+    required List<(String, String)> options,
+    required void Function(bool isRight, String val) onChanged,
+    required Color fg,
+    required Color muted,
+    required Color card,
+  }) {
+    final isRight = _rightSelected[keyId] ?? false;
+    final activeVal = isRight ? rightVal : leftVal;
+    final activeLabel = options.firstWhere((e) => e.$1 == activeVal, orElse: () => options.first).$2;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(title, muted),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+          child: Column(
+            children: [
+              // Segmented Свайп влево / Свайп вправо
+              Container(
+                height: 38,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  children: [
+                    _segBtn('Свайп влево', !isRight, fg, muted, () => setState(() => _rightSelected[keyId] = false)),
+                    _segBtn('Свайп вправо', isRight, fg, muted, () => setState(() => _rightSelected[keyId] = true)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Visual action preview
+              Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: fg.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  mainAxisAlignment: isRight ? MainAxisAlignment.start : MainAxisAlignment.end,
+                  children: [
+                    if (!isRight) ...[
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(width: 96, height: 8, decoration: BoxDecoration(color: fg.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(4))),
+                            const SizedBox(height: 5),
+                            Container(width: 60, height: 6, decoration: BoxDecoration(color: fg.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(3))),
+                          ],
+                        ),
+                      ),
+                    ],
+                    Text(activeLabel, style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    if (isRight) ...[
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Container(width: 96, height: 8, decoration: BoxDecoration(color: fg.withValues(alpha: 0.25), borderRadius: BorderRadius.circular(4))),
+                            const SizedBox(height: 5),
+                            Container(width: 60, height: 6, decoration: BoxDecoration(color: fg.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(3))),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: options.map((opt) {
+                    final sel = activeVal == opt.$1;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onChanged(isRight, opt.$1);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: sel ? fg : fg.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            opt.$2,
+                            style: TextStyle(
+                              color: sel ? (context.read<NexoryStore>().isLight ? Colors.white : Colors.black) : muted,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _segBtn(String label, bool active, Color fg, Color muted, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? fg : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: active ? (context.read<NexoryStore>().isLight ? Colors.white : Colors.black) : muted,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 7. Кастомизация + Пресеты (frame 01:53!)
+// ============================================================================
+
+class _CustomizationSettingsPage extends StatelessWidget {
+  const _CustomizationSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    return _DotifySubPage(
+      title: 'Кастомизация',
+      children: [
+        _sectionHeader('Активно', muted),
+        _groupCard(card, [
+          _navRow(
+            icon: Icon(Icons.smartphone_rounded, size: 20, color: fg),
+            title: 'Фон приложения',
+            subtitle: store.themeDef.name,
+            fg: fg,
+            muted: muted,
+            onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _AppearanceSettingsPage())),
+          ),
+          _navRow(
+            icon: Icon(Icons.grid_view_rounded, size: 20, color: fg),
+            title: 'Фон плеера',
+            subtitle: store.fpBgMode,
+            fg: fg,
+            muted: muted,
+            onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _PlayerSettingsPage())),
+          ),
+          _navRow(
+            icon: Icon(Icons.image_outlined, size: 20, color: fg),
+            title: 'Обложка',
+            subtitle: store.fpDisplayMode,
+            fg: fg,
+            muted: muted,
+            onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _PlayerSettingsPage())),
+          ),
+          _navRow(
+            icon: Icon(Icons.linear_scale_rounded, size: 20, color: fg),
+            title: 'Ползунок',
+            subtitle: store.seekbarStyle,
+            fg: fg,
+            muted: muted,
+            onTap: () => Navigator.of(context).push(CupertinoPageRoute(builder: (_) => const _PlayerSettingsPage())),
+          ),
+        ], fg),
+        const SizedBox(height: 22),
+        Row(
+          children: [
+            _sectionHeader('Пресеты', muted),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () {
+                final ctrl = TextEditingController();
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    backgroundColor: const Color(0xFF141418),
+                    title: const Text('Сохранить пресет', style: TextStyle(color: Colors.white)),
+                    content: TextField(
+                      controller: ctrl,
+                      autofocus: true,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: const InputDecoration(hintText: 'Название пресета', hintStyle: TextStyle(color: Colors.white38)),
+                    ),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+                      TextButton(
+                        onPressed: () {
+                          store.saveCurrentAsPreset(ctrl.text);
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+              icon: Icon(Icons.add_rounded, size: 18, color: fg),
+              label: Text('Создать', style: TextStyle(color: fg, fontSize: 13)),
+            ),
+          ],
+        ),
+        if (store.savedPresets.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              children: [
+                Icon(Icons.inventory_2_outlined, size: 32, color: muted),
+                const SizedBox(height: 10),
+                Text('Нет сохранённых пресетов', style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(
+                  'Создайте пресет чтобы сохранить текущие настройки',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 12.5),
+                ),
+              ],
+            ),
+          )
+        else
+          _groupCard(
+            card,
+            store.savedPresets.map((p) {
+              return ListTile(
+                title: Text((p['name'] ?? 'Пресет').toString(), style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+                subtitle: Text('${p['themePreset']} · ${p['fontFamily']}', style: TextStyle(color: muted, fontSize: 12)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFF87171), size: 20),
+                  onPressed: () => store.deletePreset((p['id'] ?? '').toString()),
+                ),
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  store.applyPreset(p);
+                },
+              );
+            }).toList(),
+            fg,
+          ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 8. Кэш & Прокси
+// ============================================================================
+
+class _CacheSettingsPage extends StatelessWidget {
+  const _CacheSettingsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    return _DotifySubPage(
+      title: 'Кэш и хранилище',
+      children: [
+        _groupCard(card, [
+          ListTile(
+            title: Text('История прослушивания', style: TextStyle(color: fg)),
+            subtitle: Text('${store.recent.length} треков', style: TextStyle(color: muted, fontSize: 12.5)),
+            trailing: TextButton(
+              onPressed: () => store.update(() => store.recent = []),
+              child: const Text('Очистить', style: TextStyle(color: Color(0xFFF87171))),
+            ),
+          ),
+          ListTile(
+            title: Text('История поиска', style: TextStyle(color: fg)),
+            subtitle: Text('${store.searchHistory.length} запросов', style: TextStyle(color: muted, fontSize: 12.5)),
+            trailing: TextButton(
+              onPressed: () => store.clearSearchHistory(),
+              child: const Text('Очистить', style: TextStyle(color: Color(0xFFF87171))),
+            ),
+          ),
+          ListTile(
+            title: Text('Переопределения «Без цензуры»', style: TextStyle(color: fg)),
+            subtitle: Text('${store.uncensoredOverrides.length} сохранённых замен', style: TextStyle(color: muted, fontSize: 12.5)),
+            trailing: TextButton(
+              onPressed: () => store.update(() => store.uncensoredOverrides = {}),
+              child: const Text('Сбросить', style: TextStyle(color: Color(0xFFF87171))),
+            ),
+          ),
+        ], fg),
+      ],
+    );
+  }
+}
+
+class _ProxySettingsPage extends StatefulWidget {
+  const _ProxySettingsPage();
+
+  @override
+  State<_ProxySettingsPage> createState() => _ProxySettingsPageState();
+}
+
+class _ProxySettingsPageState extends State<_ProxySettingsPage> {
+  late final TextEditingController _proxyCtrl;
 
   @override
   void initState() {
     super.initState();
-    final s = context.read<NexoryStore>();
-    _ymCtrl.text = s.yandexToken;
-    _vkCtrl.text = s.vkToken;
-    _scCtrl.text = s.scClientId;
-    _spCtrl.text = (s.spotifyClientId.isNotEmpty && s.spotifyClientSecret.isNotEmpty)
-        ? '${s.spotifyClientId}:${s.spotifyClientSecret}'
-        : s.spotifyAccessToken;
-    _dzCtrl.text = s.deezerArl;
-    _gwUrlCtrl.text = s.gatewayUrl;
-    _gwSecCtrl.text = s.gatewaySecret;
+    _proxyCtrl = TextEditingController(text: context.read<NexoryStore>().proxyUrl);
   }
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
-    _ymCtrl.dispose();
-    _vkCtrl.dispose();
-    _scCtrl.dispose();
-    _spCtrl.dispose();
-    _dzCtrl.dispose();
-    _gwUrlCtrl.dispose();
-    _gwSecCtrl.dispose();
+    _proxyCtrl.dispose();
     super.dispose();
   }
 
@@ -65,976 +1918,315 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final muted = store.subTextColor;
     final card = store.cardColor;
 
-    return SafeArea(
-      bottom: false,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, anim) {
-          final isSub = child.key == const ValueKey('sub');
-          final offset = isSub
-              ? Tween(begin: const Offset(0.16, 0), end: Offset.zero).animate(anim)
-              : Tween(begin: const Offset(-0.08, 0), end: Offset.zero).animate(anim);
-          return SlideTransition(position: offset, child: FadeTransition(opacity: anim, child: child));
-        },
-        child: _subPage == null
-            ? KeyedSubtree(key: const ValueKey('root'), child: _buildRoot(store, fg, muted, card))
-            : KeyedSubtree(key: const ValueKey('sub'), child: _buildSubView(store, fg, muted, card)),
+    return _DotifySubPage(
+      title: 'Прокси',
+      children: [
+        _groupCard(card, [
+          _dotifySwitchRow(
+            title: 'Использовать прокси',
+            subtitle: 'HTTP / SOCKS5 для запросов площадок',
+            value: store.proxyEnabled,
+            fg: fg,
+            muted: muted,
+            onChanged: (v) => store.update(() => store.proxyEnabled = v),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: TextField(
+              controller: _proxyCtrl,
+              style: TextStyle(color: fg, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'http://user:pass@host:port',
+                hintStyle: TextStyle(color: muted, fontSize: 13.5),
+                filled: true,
+                fillColor: fg.withValues(alpha: 0.06),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+              onChanged: (v) => store.update(() => store.proxyUrl = v.trim()),
+            ),
+          ),
+        ], fg),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 9. Сервисы и ключи (Яндекс, Spotify, Deezer, SoundCloud, VK, Gateway)
+// ============================================================================
+
+class _ServicesSettingsPage extends StatefulWidget {
+  final String? initialFocus;
+  const _ServicesSettingsPage({this.initialFocus});
+
+  @override
+  State<_ServicesSettingsPage> createState() => _ServicesSettingsPageState();
+}
+
+class _ServicesSettingsPageState extends State<_ServicesSettingsPage> {
+  late final TextEditingController _ymCtrl;
+  late final TextEditingController _spIdCtrl;
+  late final TextEditingController _spSecCtrl;
+  late final TextEditingController _dzCtrl;
+  late final TextEditingController _scCtrl;
+  late final TextEditingController _vkCtrl;
+  late final TextEditingController _gwUrlCtrl;
+  late final TextEditingController _gwSecCtrl;
+  String? _statusMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    final s = context.read<NexoryStore>();
+    _ymCtrl = TextEditingController(text: s.yandexToken);
+    _spIdCtrl = TextEditingController(text: s.spotifyClientId);
+    _spSecCtrl = TextEditingController(text: s.spotifyClientSecret);
+    _dzCtrl = TextEditingController(text: s.deezerArl);
+    _scCtrl = TextEditingController(text: s.scClientId);
+    _vkCtrl = TextEditingController(text: s.vkToken);
+    _gwUrlCtrl = TextEditingController(text: s.gatewayUrl);
+    _gwSecCtrl = TextEditingController(text: s.gatewaySecret);
+  }
+
+  @override
+  void dispose() {
+    _ymCtrl.dispose();
+    _spIdCtrl.dispose();
+    _spSecCtrl.dispose();
+    _dzCtrl.dispose();
+    _scCtrl.dispose();
+    _vkCtrl.dispose();
+    _gwUrlCtrl.dispose();
+    _gwSecCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveAndTest(String service) async {
+    final store = context.read<NexoryStore>();
+    final api = context.read<NexoryApi>();
+    store.update(() {
+      store.yandexToken = _ymCtrl.text.trim();
+      store.spotifyClientId = _spIdCtrl.text.trim();
+      store.spotifyClientSecret = _spSecCtrl.text.trim();
+      store.deezerArl = _dzCtrl.text.trim();
+      store.scClientId = _scCtrl.text.trim();
+      store.vkToken = _vkCtrl.text.trim();
+      store.gatewayUrl = _gwUrlCtrl.text.trim();
+      store.gatewaySecret = _gwSecCtrl.text.trim();
+    });
+    setState(() => _statusMsg = 'Проверяю $service...');
+    try {
+      String msg = 'Сохранено';
+      if (service == 'yandex') {
+        final info = await api.validateYandex(store.yandexToken);
+        store.update(() => store.yandexUser = info);
+        msg = 'Яндекс: подключён ($info)';
+      } else if (service == 'spotify') {
+        final cred = '${store.spotifyClientId}:${store.spotifyClientSecret}';
+        final info = await api.validateSpotify(cred);
+        store.update(() => store.spotifyUser = info);
+        msg = 'Spotify: $info';
+      } else if (service == 'deezer') {
+        if (store.deezerArl.isEmpty) {
+          msg = 'Deezer: работает без токена (авто)';
+        } else {
+          final info = await api.validateDeezer(store.deezerArl);
+          store.update(() => store.deezerUser = info);
+          msg = 'Deezer: $info';
+        }
+      } else if (service == 'vk') {
+        final info = await api.validateVk(store.vkToken);
+        store.update(() => store.vkUser = info);
+        msg = 'VK: подключён ($info)';
+      } else if (service == 'soundcloud') {
+        final info = await api.validateSoundCloud(store.scClientId);
+        msg = 'SoundCloud: $info';
+      }
+      if (mounted) setState(() => _statusMsg = msg);
+    } catch (e) {
+      if (mounted) setState(() => _statusMsg = 'Ошибка: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    return _DotifySubPage(
+      title: 'Сервисы и ключи',
+      children: [
+        if (_statusMsg != null)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
+            child: Text(_statusMsg!, style: TextStyle(color: fg, fontSize: 13)),
+          ),
+        _serviceBlock(
+          title: 'Яндекс Музыка',
+          icon: Image.asset('assets/images/source-yandex-music.png', width: 22, height: 22),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [_inputField(_ymCtrl, 'OAuth Token (y0_...)', fg, muted, obscure: true)],
+          onTest: () => _saveAndTest('yandex'),
+        ),
+        const SizedBox(height: 14),
+        _serviceBlock(
+          title: 'Spotify',
+          icon: SvgPicture.asset('assets/images/source-spotify.svg', width: 22, height: 22),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [
+            _inputField(_spIdCtrl, 'Client ID', fg, muted),
+            const SizedBox(height: 8),
+            _inputField(_spSecCtrl, 'Client Secret', fg, muted, obscure: true),
+          ],
+          onTest: () => _saveAndTest('spotify'),
+        ),
+        const SizedBox(height: 14),
+        _serviceBlock(
+          title: 'Deezer',
+          icon: SvgPicture.asset('assets/images/source-deezer.svg', width: 22, height: 22),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [_inputField(_dzCtrl, 'ARL cookie (необязательно)', fg, muted, obscure: true)],
+          onTest: () => _saveAndTest('deezer'),
+        ),
+        const SizedBox(height: 14),
+        _serviceBlock(
+          title: 'SoundCloud',
+          icon: Image.asset('assets/images/source-soundcloud.png', width: 22, height: 22),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [_inputField(_scCtrl, 'Client ID (авто, если пусто)', fg, muted)],
+          onTest: () => _saveAndTest('soundcloud'),
+        ),
+        const SizedBox(height: 14),
+        _serviceBlock(
+          title: 'VK Музыка',
+          icon: Image.asset('assets/images/source-vk.png', width: 22, height: 22),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [_inputField(_vkCtrl, 'Access Token (vk1.a...)', fg, muted, obscure: true)],
+          onTest: () => _saveAndTest('vk'),
+        ),
+        const SizedBox(height: 14),
+        _serviceBlock(
+          title: 'Gateway (резервный сервер)',
+          icon: Icon(Icons.dns_outlined, size: 22, color: fg),
+          card: card,
+          fg: fg,
+          muted: muted,
+          fields: [
+            _inputField(_gwUrlCtrl, 'URL шлюза', fg, muted),
+            const SizedBox(height: 8),
+            _inputField(_gwSecCtrl, 'Секрет шлюза', fg, muted, obscure: true),
+          ],
+          onTest: () => _saveAndTest('gateway'),
+        ),
+      ],
+    );
+  }
+
+  Widget _serviceBlock({
+    required String title,
+    required Widget icon,
+    required Color card,
+    required Color fg,
+    required Color muted,
+    required List<Widget> fields,
+    required VoidCallback onTest,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              icon,
+              const SizedBox(width: 10),
+              Text(title, style: TextStyle(color: fg, fontSize: 15.5, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              TextButton(
+                onPressed: onTest,
+                child: Text('Проверить', style: TextStyle(color: fg, fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...fields,
+        ],
       ),
     );
   }
 
-  Widget _buildRoot(NexoryStore store, Color fg, Color muted, Color card) {
-    final ymOk = store.yandexToken.trim().isNotEmpty;
-    final vkOk = store.vkToken.trim().isNotEmpty;
-    final spOk = store.hasSpotify;
+  Widget _inputField(TextEditingController c, String hint, Color fg, Color muted, {bool obscure = false}) {
+    return TextField(
+      controller: c,
+      obscureText: obscure,
+      style: TextStyle(color: fg, fontSize: 13.5),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: muted, fontSize: 13),
+        filled: true,
+        fillColor: fg.withValues(alpha: 0.06),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      ),
+    );
+  }
+}
 
-    final q = _searchQuery.trim().toLowerCase();
-    bool match(String kw) => q.isEmpty || kw.toLowerCase().contains(q);
-    final showAppearance = match('внешний вид тема шрифт unbounded inter размер стекло светлая тёмная amoled бордо изумруд roboto minecraft medeo');
-    final showPlayer = match('плеер обложка фон ползунок волна пластинка караоке текст перемотка');
-    final showAudio = match('аудио без цензуры explicit заблюрен скорость воспроизведения');
-    final showMini = match('мини плеер мини-плеер капсула минимализм стандартный');
-    final showServices = match('сервисы токены яндекс spotify deezer vk soundcloud gateway api вход');
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 178),
-      children: [
-        Text('Настройки', style: store.headingStyle(26)),
-        const SizedBox(height: 12),
-
-        // Quick search
-        Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: fg.withValues(alpha: 0.07)),
-          ),
-          child: Row(
-            children: [
-              Icon(Icons.search_rounded, color: muted, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                  style: TextStyle(color: fg, fontSize: 14.5),
-                  decoration: InputDecoration(
-                    hintText: 'Найти настройку (без цензуры, шрифт, spotify...)',
-                    hintStyle: TextStyle(color: muted, fontSize: 13.5),
-                    border: InputBorder.none,
-                    isDense: true,
-                  ),
-                ),
-              ),
-              if (_searchQuery.isNotEmpty)
-                GestureDetector(
-                  onTap: () {
-                    _searchCtrl.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                  child: Icon(Icons.close_rounded, color: muted, size: 18),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Compact Status Banner (clean, without unneeded "Итоги")
-        if (q.isEmpty) ...[
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: fg.withValues(alpha: 0.07)),
-            ),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(15),
-                  child: Image.asset('assets/images/nexory-icon.png', width: 50, height: 50),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+void _showSimplePicker(
+  BuildContext context, {
+  required List<(String, String)> items,
+  required String current,
+  required ValueChanged<String> onPick,
+}) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: const Color(0xFF111114),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+            const SizedBox(height: 12),
+            for (final it in items)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onPick(it.$1);
+                  Navigator.pop(ctx);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+                  child: Row(
                     children: [
-                      Text('Nexory Mobile v3.0', style: store.headingStyle(16)),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          _statusDot('YM', ymOk, const Color(0xFFFACC15), fg),
-                          _statusDot('SP', spOk, const Color(0xFF1ED760), fg),
-                          _statusDot('DZ', true, const Color(0xFF8B5CF6), fg),
-                          _statusDot('SC', true, const Color(0xFFFF6A00), fg),
-                          _statusDot('VK', vkOk, const Color(0xFF0077FF), fg),
-                        ],
-                      ),
+                      Expanded(child: Text(it.$2, style: const TextStyle(color: Colors.white, fontSize: 15.5))),
+                      if (it.$1 == current) const Icon(Icons.check_rounded, color: Colors.white, size: 20),
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
-
-        if (showAppearance || showPlayer || showAudio || showMini) ...[
-          _sectionLabel('ПРИЛОЖЕНИЕ И ВИД', muted),
-          const SizedBox(height: 8),
-        ],
-        if (showAppearance)
-          _navRow(
-            icon: Icons.palette_rounded,
-            iconBg: const Color(0xFF7C3AED),
-            title: 'Внешний вид',
-            sub: '${_themeName(store.themePreset)} · ${store.headingFontFamily == 'Unbounded' ? 'Unbounded + ${store.fontFamily}' : store.fontFamily}',
-            card: card,
-            fg: fg,
-            muted: muted,
-            onTap: () => setState(() => _subPage = 'appearance'),
-          ),
-        if (showPlayer)
-          _navRow(
-            icon: Icons.graphic_eq_rounded,
-            iconBg: const Color(0xFFE11D48),
-            title: 'Плеер и караоке',
-            sub: '${_fpModeName(store.fpDisplayMode)} · ${_seekName(store.seekbarStyle)}',
-            card: card,
-            fg: fg,
-            muted: muted,
-            onTap: () => setState(() => _subPage = 'player'),
-          ),
-        if (showAudio)
-          _navRow(
-            icon: Icons.explicit_rounded,
-            iconBg: const Color(0xFFEA580C),
-            title: 'Аудио и «Без цензуры»',
-            sub: store.uncensoredFallback ? 'Без цензуры: Вкл · ${store.playbackSpeed}x' : 'Обычный режим · ${store.playbackSpeed}x',
-            card: card,
-            fg: fg,
-            muted: muted,
-            onTap: () => setState(() => _subPage = 'audio'),
-          ),
-        if (showMini)
-          _navRow(
-            icon: Icons.dock_rounded,
-            iconBg: const Color(0xFF0284C7),
-            title: 'Мини-плеер',
-            sub: _miniName(store.miniPlayerStyle),
-            card: card,
-            fg: fg,
-            muted: muted,
-            onTap: () => setState(() => _subPage = 'mini'),
-          ),
-
-        if (showServices) ...[
-          const SizedBox(height: 14),
-          _sectionLabel('ПЛОЩАДКИ И ТОКЕНЫ', muted),
-          const SizedBox(height: 8),
-          _navRow(
-            icon: Icons.hub_rounded,
-            iconBg: const Color(0xFF16A34A),
-            title: 'Сервисы и ключи',
-            sub: 'Яндекс, Spotify, Deezer, SoundCloud, VK',
-            card: card,
-            fg: fg,
-            muted: muted,
-            onTap: () => setState(() => _subPage = 'services'),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSubView(NexoryStore store, Color fg, Color muted, Color card) {
-    final titles = {
-      'appearance': 'Внешний вид',
-      'player': 'Плеер и караоке',
-      'audio': 'Аудио и «Без цензуры»',
-      'mini': 'Мини-плеер',
-      'services': 'Сервисы и ключи',
-    };
-
-    return GestureDetector(
-      onHorizontalDragStart: (d) {
-        if (d.globalPosition.dx < 64) setState(() => _subDragging = true);
-      },
-      onHorizontalDragUpdate: (d) {
-        if (_subDragging) setState(() => _subDragX = (_subDragX + d.delta.dx).clamp(0.0, 260.0));
-      },
-      onHorizontalDragEnd: (d) {
-        if (!_subDragging) return;
-        final v = d.primaryVelocity ?? 0;
-        if (_subDragX > 80 || v > 500) {
-          HapticFeedback.lightImpact();
-          setState(() {
-            _subPage = null;
-            _subDragX = 0;
-            _subDragging = false;
-          });
-        } else {
-          setState(() {
-            _subDragX = 0;
-            _subDragging = false;
-          });
-        }
-      },
-      child: AnimatedContainer(
-        duration: _subDragging ? Duration.zero : const Duration(milliseconds: 220),
-        transform: Matrix4.translationValues(_subDragX, 0, 0),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => setState(() => _subPage = null),
-                    icon: Icon(Icons.arrow_back_ios_new_rounded, color: fg, size: 20),
-                  ),
-                  Text(titles[_subPage] ?? '', style: store.headingStyle(20)),
-                ],
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 178),
-                children: [
-                  if (_subPage == 'appearance') ..._buildAppearancePage(store, fg, muted, card),
-                  if (_subPage == 'player') ..._buildPlayerPage(store, fg, muted, card),
-                  if (_subPage == 'audio') ..._buildAudioPage(store, fg, muted, card),
-                  if (_subPage == 'mini') ..._buildMiniPage(store, fg, muted, card),
-                  if (_subPage == 'services') ..._buildServicesPage(store, fg, muted, card),
-                ],
-              ),
-            ),
           ],
         ),
       ),
-    );
-  }
-
-  List<Widget> _buildAppearancePage(NexoryStore store, Color fg, Color muted, Color card) {
-    final themes = const [
-      ('amoled', 'AMOLED', Color(0xFF000000)),
-      ('dark', 'Обсидиан', Color(0xFF0B0D12)),
-      ('light', 'Светлая', Color(0xFFF4F5F8)),
-      ('rose', 'Бордо', Color(0xFF230C18)),
-      ('forest', 'Изумруд', Color(0xFF0E1D16)),
-    ];
-    final fonts = const [
-      ('Inter', 'Unbounded', 'Unbounded + Inter'),
-      ('MedeoSans', 'MedeoSans', 'Medeo Sans'),
-      ('RobotoFlex', 'RobotoFlex', 'Roboto Flex'),
-      ('MinecraftRus', 'MinecraftRus', 'Minecraft'),
-    ];
-    return [
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Тема оформления',
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: themes.map((t) {
-            final active = store.themePreset == t.$1;
-            return ChoiceChip(
-              avatar: Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: t.$3,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: fg.withValues(alpha: 0.35)),
-                ),
-              ),
-              label: Text(t.$2),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) {
-                HapticFeedback.selectionClick();
-                store.update(() => store.themePreset = t.$1);
-              },
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Шрифт',
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: fonts.map((f) {
-            final active = store.fontFamily == f.$1 && store.headingFontFamily == f.$2;
-            return ChoiceChip(
-              label: Text(f.$3),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) {
-                HapticFeedback.selectionClick();
-                store.update(() {
-                  store.fontFamily = f.$1;
-                  store.headingFontFamily = f.$2;
-                });
-              },
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Стекло и масштаб',
-        child: Column(
-          children: [
-            _sliderRow('Масштаб текста', '${(store.fontScale * 100).round()}%', store.fontScale, 0.88, 1.18, fg, muted,
-                (v) => store.update(() => store.fontScale = v)),
-            _sliderRow('Размытие стекла', '${store.glassBlur.round()} px', store.glassBlur, 6, 36, fg, muted,
-                (v) => store.update(() => store.glassBlur = v)),
-            _sliderRow('Непрозрачность', '${(store.glassOpacity * 100).round()}%', store.glassOpacity, 0.45, 0.95, fg, muted,
-                (v) => store.update(() => store.glassOpacity = v)),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildPlayerPage(NexoryStore store, Color fg, Color muted, Color card) {
-    return [
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Режим обложки',
-        child: Wrap(
-          spacing: 8,
-          children: const [('large', 'Большой'), ('standard', 'Стандартный'), ('vinyl', 'Пластинка')].map((e) {
-            final active = store.fpDisplayMode == e.$1;
-            return ChoiceChip(
-              label: Text(e.$2),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) => store.update(() => store.fpDisplayMode = e.$1),
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Фон плеера',
-        child: Wrap(
-          spacing: 8,
-          children: const [('animated', 'Живой'), ('blur', 'Размытие'), ('blob', 'Пятно'), ('dim', 'Тёмный')].map((e) {
-            final active = store.fpBgMode == e.$1;
-            return ChoiceChip(
-              label: Text(e.$2),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) => store.update(() => store.fpBgMode = e.$1),
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Стиль полосы перемотки',
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: const [
-            ('wave', 'Волновой'),
-            ('live', 'Живая волна'),
-            ('classic', 'Классический'),
-            ('thin', 'Тонкий'),
-            ('smooth', 'Плавный'),
-            ('wavy', 'Волнистый'),
-            ('shimmer', 'Переливы'),
-          ].map((e) {
-            final active = store.seekbarStyle == e.$1;
-            return ChoiceChip(
-              label: Text(e.$2),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) => store.update(() => store.seekbarStyle = e.$1),
-            );
-          }).toList(),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildAudioPage(NexoryStore store, Color fg, Color muted, Color card) {
-    final player = context.read<NexoryPlayer>();
-    return [
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Режим «Без цензуры»',
-        child: Column(
-          children: [
-            _switchRow(
-              'Автопоиск оригинала',
-              'Если трек заблюрен, зацензурен или забанен — сам находит полную версию на SoundCloud / VK / Deezer',
-              store.uncensoredFallback,
-              fg,
-              muted,
-              (v) => store.update(() => store.uncensoredFallback = v),
-            ),
-            const SizedBox(height: 10),
-            Opacity(
-              opacity: store.uncensoredFallback ? 1.0 : 0.45,
-              child: _switchRow(
-                'Заменять также E (Explicit)',
-                'Автоподмена для треков Яндекса с меткой E, если слова заблюрены без предупреждения',
-                store.uncensoredReplaceExplicit,
-                fg,
-                muted,
-                (v) => store.update(() => store.uncensoredReplaceExplicit = v),
-              ),
-            ),
-            if (store.uncensoredOverrides.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    store.update(() => store.uncensoredOverrides = {});
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Сохранённые замены треков очищены')),
-                    );
-                  },
-                  child: Text('Сбросить ручные замены (${store.uncensoredOverrides.length})'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Скорость воспроизведения',
-        child: Wrap(
-          spacing: 8,
-          children: [0.8, 0.9, 1.0, 1.15, 1.25, 1.5].map((spd) {
-            final active = (store.playbackSpeed - spd).abs() < 0.03;
-            return ChoiceChip(
-              label: Text('${spd}x'),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) => player.setPlaybackSpeed(spd),
-            );
-          }).toList(),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildMiniPage(NexoryStore store, Color fg, Color muted, Color card) {
-    return [
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Стиль мини-плеера',
-        child: Wrap(
-          spacing: 8,
-          children: const [('capsule', 'Капсула'), ('standard', 'Стандартный'), ('minimal', 'Минимализм')].map((e) {
-            final active = store.miniPlayerStyle == e.$1;
-            return ChoiceChip(
-              label: Text(e.$2),
-              selected: active,
-              selectedColor: fg,
-              backgroundColor: fg.withValues(alpha: 0.06),
-              labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-              onSelected: (_) => store.update(() => store.miniPlayerStyle = e.$1),
-            );
-          }).toList(),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: fg.withValues(alpha: 0.06)),
-        ),
-        child: Text(
-          'Жесты мини-плеера: свайп влево/вправо переключает треки, свайп вверх открывает полноэкранный плеер.',
-          style: TextStyle(color: muted, fontSize: 13, height: 1.4),
-        ),
-      ),
-    ];
-  }
-
-  List<Widget> _buildServicesPage(NexoryStore store, Color fg, Color muted, Color card) {
-    final api = context.read<NexoryApi>();
-    Future<void> runCheck(Future<String> Function() fn) async {
-      FocusScope.of(context).unfocus();
-      try {
-        final msg = await fn();
-        if (mounted) {
-          setState(() {
-            _serviceOk = true;
-            _serviceMsg = msg;
-          });
-        }
-      } catch (e) {
-        if (mounted) {
-          setState(() {
-            _serviceOk = false;
-            _serviceMsg = e.toString().replaceFirst('Exception: ', '');
-          });
-        }
-      }
-    }
-
-    return [
-      if (_serviceMsg != null) ...[
-        Container(
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: (_serviceOk ? const Color(0xFF1ED760) : Colors.redAccent).withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text(_serviceMsg!, style: TextStyle(color: _serviceOk ? const Color(0xFF4ADE80) : Colors.redAccent, fontSize: 13)),
-        ),
-      ],
-      _serviceFieldCard(
-        title: 'Яндекс Музыка',
-        sub: store.yandexUser.isNotEmpty ? 'Подключено: ${store.yandexUser}' : 'OAuth-токен (Моя волна, чарты, тексты)',
-        ctrl: _ymCtrl,
-        hint: 'y0_AgAAA...',
-        fg: fg,
-        muted: muted,
-        card: card,
-        onCheck: () => runCheck(() async {
-          final tok = _ymCtrl.text.trim();
-          final u = await api.validateYandex(tok);
-          store.update(() {
-            store.yandexToken = tok;
-            store.yandexUser = u;
-          });
-          return 'Яндекс подключён: $u';
-        }),
-      ),
-      const SizedBox(height: 12),
-      _serviceFieldCard(
-        title: 'Spotify',
-        sub: store.spotifyUser.isNotEmpty ? 'Подключено: ${store.spotifyUser}' : 'ClientID:ClientSecret (работает без VPN!) или Bearer',
-        ctrl: _spCtrl,
-        hint: 'client_id:client_secret',
-        fg: fg,
-        muted: muted,
-        card: card,
-        onCheck: () => runCheck(() async {
-          final u = await api.validateSpotify(_spCtrl.text.trim());
-          store.update(() => store.spotifyUser = u);
-          return 'Spotify подключён: $u';
-        }),
-      ),
-      const SizedBox(height: 12),
-      _serviceFieldCard(
-        title: 'SoundCloud',
-        sub: 'Работает автоматически (Client ID подхватывается сам)',
-        ctrl: _scCtrl,
-        hint: 'Оставьте пустым для автоподбора',
-        fg: fg,
-        muted: muted,
-        card: card,
-        extraBtnLabel: 'Авто',
-        onExtra: () => runCheck(() async {
-          final cid = await api.discoverSoundCloudClientId();
-          _scCtrl.text = cid;
-          store.update(() => store.scClientId = cid);
-          return 'SoundCloud Client ID найден';
-        }),
-        onCheck: () => runCheck(() async {
-          final msg = await api.validateSoundCloud(_scCtrl.text.trim());
-          store.update(() => store.scClientId = _scCtrl.text.trim());
-          return 'SoundCloud: $msg';
-        }),
-      ),
-      const SizedBox(height: 12),
-      _serviceFieldCard(
-        title: 'VK Музыка',
-        sub: store.vkUser.isNotEmpty ? 'Подключено: ${store.vkUser}' : 'Access Token (Kate Mobile)',
-        ctrl: _vkCtrl,
-        hint: 'vk1.a....',
-        fg: fg,
-        muted: muted,
-        card: card,
-        onCheck: () => runCheck(() async {
-          final tok = _vkCtrl.text.trim();
-          final u = await api.validateVk(tok);
-          store.update(() {
-            store.vkToken = tok;
-            store.vkUser = u;
-          });
-          return 'VK подключён: $u';
-        }),
-      ),
-      const SizedBox(height: 12),
-      _serviceFieldCard(
-        title: 'Deezer',
-        sub: store.deezerUser.isNotEmpty ? 'Подключено: ${store.deezerUser}' : 'Каталог работает без входа · ARL опционально',
-        ctrl: _dzCtrl,
-        hint: 'ARL-токен (опционально)',
-        fg: fg,
-        muted: muted,
-        card: card,
-        onCheck: () => runCheck(() async {
-          final arl = _dzCtrl.text.trim();
-          final u = await api.validateDeezer(arl);
-          store.update(() {
-            store.deezerArl = arl;
-            store.deezerUser = u;
-          });
-          return 'Deezer подключён: $u';
-        }),
-      ),
-      const SizedBox(height: 12),
-      _groupCard(
-        card: card,
-        fg: fg,
-        title: 'Режим запросов и Gateway',
-        child: Column(
-          children: [
-            Wrap(
-              spacing: 8,
-              children: const [('direct', 'Напрямую'), ('auto', 'Авто'), ('gateway', 'Gateway')].map((e) {
-                final active = store.apiMode == e.$1;
-                return ChoiceChip(
-                  label: Text(e.$2),
-                  selected: active,
-                  selectedColor: fg,
-                  backgroundColor: fg.withValues(alpha: 0.06),
-                  labelStyle: TextStyle(color: active ? store.bgColor : fg, fontWeight: FontWeight.w600),
-                  onSelected: (_) => store.update(() => store.apiMode = e.$1),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _gwUrlCtrl,
-              style: TextStyle(color: fg, fontSize: 13.5),
-              decoration: InputDecoration(
-                hintText: 'Gateway URL (опционально)',
-                hintStyle: TextStyle(color: muted),
-                filled: true,
-                fillColor: fg.withValues(alpha: 0.05),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _gwSecCtrl,
-              obscureText: true,
-              style: TextStyle(color: fg, fontSize: 13.5),
-              decoration: InputDecoration(
-                hintText: 'Gateway Secret (опционально)',
-                hintStyle: TextStyle(color: muted),
-                filled: true,
-                fillColor: fg.withValues(alpha: 0.05),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 42,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: fg,
-                  foregroundColor: store.bgColor,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () {
-                  store.update(() {
-                    store.yandexToken = _ymCtrl.text.trim();
-                    store.vkToken = _vkCtrl.text.trim();
-                    store.scClientId = _scCtrl.text.trim();
-                    store.deezerArl = _dzCtrl.text.trim();
-                    store.gatewayUrl = _gwUrlCtrl.text.trim();
-                    store.gatewaySecret = _gwSecCtrl.text.trim();
-                  });
-                  setState(() {
-                    _serviceOk = true;
-                    _serviceMsg = 'Настройки сервисов сохранены';
-                  });
-                },
-                child: const Text('Сохранить всё', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ),
-          ],
-        ),
-      ),
-    ];
-  }
-
-  Widget _serviceFieldCard({
-    required String title,
-    required String sub,
-    required TextEditingController ctrl,
-    required String hint,
-    required Color fg,
-    required Color muted,
-    required Color card,
-    required VoidCallback onCheck,
-    String? extraBtnLabel,
-    VoidCallback? onExtra,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: fg.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TextStyle(color: fg, fontSize: 15.5, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 2),
-          Text(sub, style: TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: ctrl,
-                  obscureText: true,
-                  style: TextStyle(color: fg, fontSize: 13.5),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: TextStyle(color: muted, fontSize: 12.5),
-                    filled: true,
-                    fillColor: fg.withValues(alpha: 0.05),
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                  ),
-                ),
-              ),
-              if (extraBtnLabel != null && onExtra != null) ...[
-                const SizedBox(width: 6),
-                TextButton(onPressed: onExtra, child: Text(extraBtnLabel, style: TextStyle(color: fg))),
-              ],
-              const SizedBox(width: 6),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: fg.withValues(alpha: 0.14),
-                  foregroundColor: fg,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                ),
-                onPressed: onCheck,
-                child: const Text('OK', style: TextStyle(fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _groupCard({required Color card, required Color fg, required String title, required Widget child}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: fg.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
-  }
-
-  Widget _sliderRow(String label, String valStr, double val, double min, double max, Color fg, Color muted, ValueChanged<double> onCh) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Text(label, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w500)),
-            const Spacer(),
-            Text(valStr, style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 12)),
-          ],
-        ),
-        Slider(
-          value: val.clamp(min, max),
-          min: min,
-          max: max,
-          activeColor: fg,
-          inactiveColor: fg.withValues(alpha: 0.14),
-          onChanged: onCh,
-        ),
-      ],
-    );
-  }
-
-  Widget _switchRow(String title, String sub, bool val, Color fg, Color muted, ValueChanged<bool> onCh) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(sub, style: TextStyle(color: muted, fontSize: 12, height: 1.35)),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        CupertinoSwitch(value: val, activeTrackColor: const Color(0xFF1ED760), onChanged: onCh),
-      ],
-    );
-  }
-
-  Widget _statusDot(String label, bool ok, Color color, Color fg) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: ok ? color : fg.withValues(alpha: 0.2), shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 4),
-        Text(label, style: TextStyle(color: ok ? fg : fg.withValues(alpha: 0.4), fontSize: 11.5, fontWeight: FontWeight.w600)),
-      ],
-    );
-  }
-
-  Widget _sectionLabel(String text, Color muted) => Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: Text(text, style: TextStyle(fontFamily: 'MedeoMono', color: muted, fontSize: 11, letterSpacing: 0.9)),
-      );
-
-  Widget _navRow({
-    required IconData icon,
-    required Color iconBg,
-    required String title,
-    required String sub,
-    required Color card,
-    required Color fg,
-    required Color muted,
-    required VoidCallback onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: fg.withValues(alpha: 0.06)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(color: iconBg.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(12)),
-                child: Icon(icon, color: iconBg, size: 20),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12)),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: muted),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _themeName(String id) {
-    switch (id) {
-      case 'light':
-        return 'Светлая';
-      case 'dark':
-        return 'Обсидиан';
-      case 'rose':
-        return 'Бордо';
-      case 'forest':
-        return 'Изумруд';
-      default:
-        return 'AMOLED';
-    }
-  }
-
-  String _fpModeName(String id) => id == 'vinyl' ? 'Пластинка' : (id == 'standard' ? 'Стандартный' : 'Большой');
-  String _miniName(String id) => id == 'standard' ? 'Стандартный' : (id == 'minimal' ? 'Минимализм' : 'Капсула');
-  String _seekName(String id) {
-    switch (id) {
-      case 'live':
-        return 'Живая волна';
-      case 'classic':
-        return 'Классический';
-      case 'thin':
-        return 'Тонкий';
-      case 'smooth':
-        return 'Плавный';
-      case 'wavy':
-        return 'Волнистый';
-      case 'shimmer':
-        return 'Переливы';
-      default:
-        return 'Волновой';
-    }
-  }
+    ),
+  );
 }

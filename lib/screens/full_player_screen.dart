@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -12,6 +13,14 @@ import '../widgets/seekbar_widget.dart';
 import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 
+/// Authentic Dotify Mobile Full Player (frames 02:01 – 02:20):
+/// - Large full-bleed artwork from y=0 dissolving seamlessly into animated blurred cover bg
+/// - Top frosted pill ("🎵 Плейлист  N"), chevron down, three dots
+/// - Centered bold title + artist with mini circular avatar (tap -> ArtistScreen)
+/// - 44-bar waveform seekbar with transient "Далее: ..." pill between timestamps
+/// - Single wide frosted transport pill (Repeat, Prev, Play/Pause, Next, Shuffle)
+/// - Bottom-left glass pill (+, ♡, ↓) & bottom-right glass pill (T lyrics, 🎚️ Speed/EQ sheet)
+/// - Progressive-blur Karaoke mode with compact top pill & "Зажмите текст для настроек"
 class FullPlayerScreen extends StatefulWidget {
   final VoidCallback onAddToPlaylist;
   const FullPlayerScreen({super.key, required this.onAddToPlaylist});
@@ -24,11 +33,19 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
   late final AnimationController _vinylCtrl;
   late final AnimationController _bgCtrl;
   final ScrollController _lyricsScroll = ScrollController();
+
   int _lastLyricIdx = -1;
   bool _showLyrics = false;
   double _dragY = 0;
   bool _isDragging = false;
   double _coverSwipeX = 0;
+
+  String _lastTrackKey = '';
+  bool _showUpNextPill = false;
+  Timer? _upNextTimer;
+
+  int _tapCount = 0;
+  Timer? _tapTimer;
 
   @override
   void initState() {
@@ -39,6 +56,8 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
 
   @override
   void dispose() {
+    _upNextTimer?.cancel();
+    _tapTimer?.cancel();
     _lyricsScroll.dispose();
     _vinylCtrl.dispose();
     _bgCtrl.dispose();
@@ -51,18 +70,90 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     return '$m:$s';
   }
 
-  void _openSleepSheet(BuildContext context) {
+  void _triggerUpNextPill(String trackKey) {
+    if (trackKey == _lastTrackKey) return;
+    _lastTrackKey = trackKey;
+    _upNextTimer?.cancel();
+    if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _showUpNextPill = true);
+        _upNextTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted) setState(() => _showUpNextPill = false);
+        });
+      });
+    }
+  }
+
+  void _handleCoverTap(NexoryStore store, NexoryPlayer player, Track track) {
+    _tapCount++;
+    _tapTimer?.cancel();
+    _tapTimer = Timer(const Duration(milliseconds: 280), () {
+      final count = _tapCount;
+      _tapCount = 0;
+      if (count == 2) {
+        _runCoverAction(store.coverDoubleTap, store, player, track);
+      } else if (count >= 3) {
+        _runCoverAction(store.coverTripleTap, store, player, track);
+      }
+    });
+  }
+
+  void _runCoverAction(String action, NexoryStore store, NexoryPlayer player, Track track) {
+    switch (action) {
+      case 'like':
+        HapticFeedback.lightImpact();
+        store.toggleLike(track);
+        break;
+      case 'play_pause':
+        HapticFeedback.lightImpact();
+        player.togglePlay();
+        break;
+      case 'next':
+        HapticFeedback.lightImpact();
+        player.next();
+        break;
+      case 'prev':
+        HapticFeedback.lightImpact();
+        player.prev();
+        break;
+      case 'lyrics':
+        HapticFeedback.selectionClick();
+        setState(() => _showLyrics = !_showLyrics);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /// Authentic Dotify Mobile Speed + 6-Band Equalizer Sheet (frames 02:06, 02:08)
+  void _openAudioFxSheet(BuildContext context) {
     HapticFeedback.mediumImpact();
+    const eqFreqs = ['60', '150', '400', '1k', '2.4k', '15k'];
+    const eqPresets = <String, (String, List<double>)>{
+      'neutral': ('Нейтральный', [0, 0, 0, 0, 0, 0]),
+      'bass': ('Басы', [7, 7, 5, 3, 1, 0]),
+      'treble': ('Высокие', [0, 1, 2, 4, 6, 7]),
+      'vocal': ('Вокал', [-2, 0, 4, 6, 4, 1]),
+    };
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF121318),
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0E0E11),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) {
-        return Consumer<NexoryPlayer>(
-          builder: (ctx, p, _) {
+        return Consumer2<NexoryStore, NexoryPlayer>(
+          builder: (ctx, store, player, _) {
+            final spd = store.playbackSpeed;
+            final isSlow = (spd - 0.85).abs() < 0.04;
+            final isDefault = (spd - 1.0).abs() < 0.04;
+            final isSpeed = (spd - 1.20).abs() < 0.04;
+            final isCustom = !isSlow && !isDefault && !isSpeed;
+
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,79 +166,186 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                       ),
                     ),
                     const SizedBox(height: 16),
+                    const Text('Скорость', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text('Таймер сна и скорость', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                        const Spacer(),
-                        if (p.sleepMode != 'off')
-                          TextButton(
-                            onPressed: () {
-                              p.cancelSleepTimer();
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text('Выключить', style: TextStyle(color: Color(0xFFF87171))),
-                          ),
-                      ],
-                    ),
-                    Text(
-                      p.sleepMode == 'off'
-                          ? 'Плавное затухание громкости за 10 секунд до паузы'
-                          : 'Активен: ${p.sleepLabel}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final mins in [10, 15, 30, 45, 60])
-                          ChoiceChip(
-                            label: Text('$mins мин'),
-                            selected: false,
-                            backgroundColor: const Color(0xFF1E1F26),
-                            labelStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                            onSelected: (_) {
-                              HapticFeedback.selectionClick();
-                              p.setSleepTimerMinutes(mins);
-                              Navigator.pop(ctx);
-                            },
-                          ),
-                        ChoiceChip(
-                          label: const Text('После трека'),
-                          selected: p.sleepMode == 'end_of_track',
-                          selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1E1F26),
-                          labelStyle: TextStyle(
-                            color: p.sleepMode == 'end_of_track' ? Colors.black : Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            p.setSleepEndOfTrack();
-                            Navigator.pop(ctx);
-                          },
+                        _speedPill('Slow...', isSlow, Icons.nights_stay_outlined, () => player.setPlaybackSpeed(0.85)),
+                        const SizedBox(width: 8),
+                        _speedPill('Default', isDefault, null, () => player.setPlaybackSpeed(1.0)),
+                        const SizedBox(width: 8),
+                        _speedPill('Speed', isSpeed, Icons.bolt_rounded, () => player.setPlaybackSpeed(1.20)),
+                        const SizedBox(width: 8),
+                        _speedPill(
+                          isCustom ? '${spd.toStringAsFixed(2)}x' : 'Своя',
+                          isCustom,
+                          Icons.tune_rounded,
+                          () => player.setPlaybackSpeed(spd >= 1.45 ? 0.75 : (spd + 0.1).clamp(0.6, 1.6)),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    const Text('Скорость воспроизведения', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: [0.8, 0.9, 1.0, 1.15, 1.25, 1.5].map((spd) {
-                        final active = (p.store.playbackSpeed - spd).abs() < 0.03;
-                        return ChoiceChip(
-                          label: Text('${spd}x'),
-                          selected: active,
-                          selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1E1F26),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
-                          onSelected: (_) {
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        const Text('Эквалайзер', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600)),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () {
                             HapticFeedback.selectionClick();
-                            p.setPlaybackSpeed(spd);
+                            store.update(() {
+                              store.eqPreset = 'neutral';
+                              store.eqBands = [0, 0, 0, 0, 0, 0];
+                            });
                           },
-                        );
-                      }).toList(),
+                          child: const Icon(Icons.refresh_rounded, color: Colors.white54, size: 20),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 36,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: eqPresets.entries.map((e) {
+                          final active = store.eqPreset == e.key;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                store.update(() {
+                                  store.eqPreset = e.key;
+                                  store.eqBands = List<double>.from(e.value.$2);
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 15),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: active ? Colors.white : const Color(0xFF1A1A1F),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  e.value.$1,
+                                  style: TextStyle(
+                                    color: active ? Colors.black : Colors.white70,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    // 6 Vertical Capsule EQ Sliders (EXACT match to frame 02:08!)
+                    SizedBox(
+                      height: 154,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(6, (idx) {
+                          final db = store.eqBands[idx];
+                          final norm = ((db + 12.0) / 24.0).clamp(0.0, 1.0);
+                          final labelDb = db > 0 ? '+${db.round()}' : '${db.round()}';
+                          return Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  labelDb,
+                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 8),
+                                Expanded(
+                                  child: LayoutBuilder(
+                                    builder: (_, c) {
+                                      return GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onVerticalDragUpdate: (d) {
+                                          final y = d.localPosition.dy.clamp(0.0, c.maxHeight);
+                                          final ratio = 1.0 - (y / c.maxHeight);
+                                          final nextDb = ((ratio * 24.0) - 12.0).roundToDouble().clamp(-12.0, 12.0);
+                                          store.update(() {
+                                            store.eqPreset = 'custom';
+                                            final next = List<double>.from(store.eqBands);
+                                            next[idx] = nextDb;
+                                            store.eqBands = next;
+                                          });
+                                        },
+                                        onTapDown: (d) {
+                                          final y = d.localPosition.dy.clamp(0.0, c.maxHeight);
+                                          final ratio = 1.0 - (y / c.maxHeight);
+                                          final nextDb = ((ratio * 24.0) - 12.0).roundToDouble().clamp(-12.0, 12.0);
+                                          HapticFeedback.selectionClick();
+                                          store.update(() {
+                                            store.eqPreset = 'custom';
+                                            final next = List<double>.from(store.eqBands);
+                                            next[idx] = nextDb;
+                                            store.eqBands = next;
+                                          });
+                                        },
+                                        child: Center(
+                                          child: Container(
+                                            width: 34,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF1A1A1F),
+                                              borderRadius: BorderRadius.circular(14),
+                                            ),
+                                            clipBehavior: Clip.antiAlias,
+                                            alignment: Alignment.bottomCenter,
+                                            child: FractionallySizedBox(
+                                              heightFactor: norm.clamp(0.08, 1.0),
+                                              widthFactor: 1.0,
+                                              child: Container(
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFD8D8DE),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(eqFreqs[idx], style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Quick Sleep Timer & Uncensored Mode row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _miniFxToggle(
+                            icon: Icons.explicit_outlined,
+                            label: store.uncensoredFallback ? 'Без цензуры: Вкл' : 'Без цензуры',
+                            active: store.uncensoredFallback,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              store.update(() => store.uncensoredFallback = !store.uncensoredFallback);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _miniFxToggle(
+                            icon: Icons.bedtime_outlined,
+                            label: player.sleepMode == 'off' ? 'Таймер сна' : 'Сон: ${player.sleepLabel}',
+                            active: player.sleepMode != 'off',
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _openSleepSheet(context);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -159,595 +357,514 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     );
   }
 
-  void _openPlayerOptions(BuildContext context) {
-    HapticFeedback.mediumImpact();
+  Widget _speedPill(String label, bool active, IconData? icon, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          height: 38,
+          decoration: BoxDecoration(
+            color: active ? Colors.white : const Color(0xFF1A1A1F),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: active ? Colors.black : Colors.white70),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? Colors.black : Colors.white70,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniFxToggle({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: active ? Colors.white : const Color(0xFF1A1A1F),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 17, color: active ? Colors.black : Colors.white70),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: active ? Colors.black : Colors.white70,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openSleepSheet(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF121318),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (_) {
-        return Consumer<NexoryStore>(
-          builder: (ctx, store, _) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: const Color(0xFF111114),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (_) => Consumer<NexoryPlayer>(
+        builder: (ctx, p, _) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 14),
+                Row(
                   children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+                    const Text('Таймер сна', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+                    const Spacer(),
+                    if (p.sleepMode != 'off')
+                      TextButton(
+                        onPressed: () {
+                          p.cancelSleepTimer();
+                          Navigator.pop(ctx);
+                        },
+                        child: const Text('Выключить', style: TextStyle(color: Color(0xFFF87171))),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text('Стиль плеера', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      children: const [
-                        ('large', 'Большой'),
-                        ('standard', 'Стандартный'),
-                        ('vinyl', 'Пластинка'),
-                      ].map((e) {
-                        final active = store.fpDisplayMode == e.$1;
-                        return ChoiceChip(
-                          label: Text(e.$2),
-                          selected: active,
-                          selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1E1F26),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            store.update(() => store.fpDisplayMode = e.$1);
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text('Фон плеера', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      children: const [
-                        ('animated', 'Живой'),
-                        ('blur', 'Размытие'),
-                        ('blob', 'Пятно'),
-                        ('dim', 'Тёмный'),
-                      ].map((e) {
-                        final active = store.fpBgMode == e.$1;
-                        return ChoiceChip(
-                          label: Text(e.$2),
-                          selected: active,
-                          selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1E1F26),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            store.update(() => store.fpBgMode = e.$1);
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text('Полоса перемотки', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: const [
-                        ('wave', 'Волновой'),
-                        ('live', 'Живая волна'),
-                        ('classic', 'Классический'),
-                        ('thin', 'Тонкий'),
-                        ('smooth', 'Плавный'),
-                        ('wavy', 'Волнистый'),
-                        ('shimmer', 'Переливы'),
-                      ].map((e) {
-                        final active = store.seekbarStyle == e.$1;
-                        return ChoiceChip(
-                          label: Text(e.$2),
-                          selected: active,
-                          selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1E1F26),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            store.update(() => store.seekbarStyle = e.$1);
-                          },
-                        );
-                      }).toList(),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final mins in [10, 15, 30, 45, 60])
+                      ChoiceChip(
+                        label: Text('$mins мин'),
+                        selected: false,
+                        backgroundColor: const Color(0xFF1D1D22),
+                        side: BorderSide.none,
+                        labelStyle: const TextStyle(color: Colors.white),
+                        onSelected: (_) {
+                          p.setSleepTimerMinutes(mins);
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                    ChoiceChip(
+                      label: const Text('После трека'),
+                      selected: p.sleepMode == 'end_of_track',
+                      selectedColor: Colors.white,
+                      backgroundColor: const Color(0xFF1D1D22),
+                      side: BorderSide.none,
+                      labelStyle: TextStyle(color: p.sleepMode == 'end_of_track' ? Colors.black : Colors.white),
+                      onSelected: (_) {
+                        p.setSleepEndOfTrack();
+                        Navigator.pop(ctx);
+                      },
                     ),
                   ],
                 ),
-              ),
-            );
-          },
-        );
-      },
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<NexoryStore>();
     final player = context.watch<NexoryPlayer>();
+    final store = context.watch<NexoryStore>();
     final track = player.currentTrack;
-    final next = player.nextTrack;
-    final h = MediaQuery.of(context).size.height;
-    final liked = store.isLiked(track);
 
-    if (player.isPlaying) {
-      if (!_vinylCtrl.isAnimating) _vinylCtrl.repeat();
-    } else {
-      _vinylCtrl.stop();
+    if (track == null) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Закрыть', style: TextStyle(color: Colors.white)),
+          ),
+        ),
+      );
     }
 
-    final dragProgress = (_dragY / 320).clamp(0.0, 1.0);
+    _triggerUpNextPill(track.key);
+    final liked = store.isLiked(track);
+    final size = MediaQuery.of(context).size;
+    final topPad = MediaQuery.of(context).padding.top;
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final isLarge = store.fpDisplayMode == 'large' && !_showLyrics;
+    final dismissScale = (1.0 - (_dragY / 1600.0)).clamp(0.92, 1.0);
+
     return GestureDetector(
       onVerticalDragStart: (_) => setState(() => _isDragging = true),
       onVerticalDragUpdate: (d) {
         if (d.delta.dy > 0 || _dragY > 0) {
-          setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, 420.0));
+          setState(() => _dragY = (_dragY + d.delta.dy).clamp(0.0, size.height));
         }
       },
       onVerticalDragEnd: (d) {
-        final vel = d.primaryVelocity ?? 0;
-        if (_dragY > 110 || vel > 550) {
-          HapticFeedback.lightImpact();
-          Navigator.pop(context);
+        final v = d.primaryVelocity ?? 0;
+        if (_dragY > 120 || v > 520) {
+          Navigator.of(context).pop();
         } else {
           setState(() {
-            _isDragging = false;
             _dragY = 0;
+            _isDragging = false;
           });
         }
       },
       child: AnimatedContainer(
-        duration: _isDragging ? Duration.zero : const Duration(milliseconds: 260),
+        duration: _isDragging ? Duration.zero : const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        transform: Matrix4.translationValues(0, _dragY, 0)..scale(1.0 - dragProgress * 0.05),
-        transformAlignment: Alignment.topCenter,
+        transform: Matrix4.identity()
+          ..translate(0.0, _dragY)
+          ..scale(dismissScale),
         child: ClipRRect(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(_dragY > 2 ? 32 : 0)),
+          borderRadius: BorderRadius.circular(_dragY > 4 ? 28 : 0),
           child: Scaffold(
             backgroundColor: Colors.black,
             body: Stack(
               fit: StackFit.expand,
               children: [
+                // 1. Background layer (animated / blur / blob / dim / standard)
                 _buildBackground(track, store.fpBgMode),
 
-                if (store.fpDisplayMode == 'large' && !_showLyrics)
+                // 2. Full-bleed top artwork for "Большой" style (frames 02:01, 02:16, 02:20!)
+                if (isLarge)
                   Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
-                    height: h * 0.58,
+                    height: size.height * 0.56,
                     child: GestureDetector(
-                      onHorizontalDragUpdate: (d) => setState(() => _coverSwipeX = (_coverSwipeX + d.delta.dx).clamp(-100.0, 100.0)),
+                      onTap: () => _handleCoverTap(store, player, track),
+                      onHorizontalDragUpdate: (d) => setState(() => _coverSwipeX = (_coverSwipeX + d.delta.dx).clamp(-90.0, 90.0)),
                       onHorizontalDragEnd: (d) {
                         final v = d.primaryVelocity ?? 0;
-                        if (_coverSwipeX < -44 || v < -420) {
-                          HapticFeedback.lightImpact();
-                          player.next();
-                        } else if (_coverSwipeX > 44 || v > 420) {
-                          HapticFeedback.lightImpact();
-                          player.prev();
+                        if (_coverSwipeX < -42 || v < -360) {
+                          _runCoverAction(store.gesturePlayerLeft, store, player, track);
+                        } else if (_coverSwipeX > 42 || v > 360) {
+                          _runCoverAction(store.gesturePlayerRight, store, player, track);
                         }
                         setState(() => _coverSwipeX = 0);
                       },
-                      child: AnimatedContainer(
-                        duration: _coverSwipeX == 0 ? const Duration(milliseconds: 200) : Duration.zero,
-                        transform: Matrix4.translationValues(_coverSwipeX * 0.45, 0, 0),
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 360),
                         child: ShaderMask(
+                          key: ValueKey(track.key),
                           shaderCallback: (rect) => const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [Colors.white, Colors.white, Colors.transparent],
-                            stops: [0.0, 0.38, 0.95],
+                            stops: [0.0, 0.55, 0.85, 1.0],
+                            colors: [Colors.white, Colors.white, Color(0x88FFFFFF), Colors.transparent],
                           ).createShader(rect),
                           blendMode: BlendMode.dstIn,
-                          child: _coverImage(track?.cover, fit: BoxFit.cover),
+                          child: Transform.translate(
+                            offset: Offset(_coverSwipeX * 0.3, 0),
+                            child: NexoryCover(
+                              url: track.cover,
+                              width: size.width,
+                              height: size.height * 0.56,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
 
-                SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
-                    child: Column(
-                      children: [
-                        // Top Header
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            IconButton(
-                              onPressed: () => Navigator.pop(context),
-                              icon: const SolarIcon('alt-arrow-down-linear', size: 24, color: Colors.white),
-                            ),
-                            GestureDetector(
-                              onTap: () => showQueueBottomSheet(context),
-                              child: Container(
-                                padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0x8C14141A),
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ClipOval(
-                                      child: SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: _coverImage(track?.cover, fit: BoxFit.cover),
+                // 3. Foreground UI
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, bottomPad > 0 ? bottomPad + 10 : 18),
+                  child: Column(
+                    children: [
+                      // Top bar (chevron down | Queue pill OR compact lyrics pill | three dots)
+                      _buildTopBar(context, player, track),
+
+                      if (_showLyrics)
+                        Expanded(child: _buildKaraokeView(player))
+                      else if (isLarge)
+                        const Spacer()
+                      else
+                        Expanded(
+                          child: Center(
+                            child: GestureDetector(
+                              onTap: () => _handleCoverTap(store, player, track),
+                              onHorizontalDragUpdate: (d) => setState(() => _coverSwipeX = (_coverSwipeX + d.delta.dx).clamp(-90.0, 90.0)),
+                              onHorizontalDragEnd: (d) {
+                                final v = d.primaryVelocity ?? 0;
+                                if (_coverSwipeX < -42 || v < -360) {
+                                  _runCoverAction(store.gesturePlayerLeft, store, player, track);
+                                } else if (_coverSwipeX > 42 || v > 360) {
+                                  _runCoverAction(store.gesturePlayerRight, store, player, track);
+                                }
+                                setState(() => _coverSwipeX = 0);
+                              },
+                              child: Transform.translate(
+                                offset: Offset(_coverSwipeX * 0.35, 0),
+                                child: store.fpDisplayMode == 'vinyl'
+                                    ? _buildVinylCover(track, player.isPlaying)
+                                    : Container(
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(24),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.45),
+                                              blurRadius: 34,
+                                              offset: const Offset(0, 14),
+                                            ),
+                                          ],
+                                        ),
+                                        child: NexoryCover(
+                                          url: track.cover,
+                                          width: math.min(size.width - 56, 320),
+                                          height: math.min(size.width - 56, 320),
+                                          borderRadius: BorderRadius.circular(24),
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 165),
-                                      child: Text(
-                                        player.activeUncensoredBadge != null
-                                            ? 'Без цензуры · ${player.activeUncensoredBadge}'
-                                            : player.queueContext,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GestureDetector(
-                                  onTap: () => _openSleepSheet(context),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: (player.sleepMode != 'off' || (store.playbackSpeed - 1.0).abs() > 0.03)
-                                          ? const Color(0x448B5CF6)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.bedtime_rounded,
-                                          color: player.sleepMode != 'off' ? const Color(0xFFC4B5FD) : Colors.white70,
-                                          size: 20,
-                                        ),
-                                        if (player.sleepLabel.isNotEmpty) ...[
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            player.sleepLabel,
-                                            style: const TextStyle(
-                                              fontFamily: 'MedeoMono',
-                                              color: Color(0xFFC4B5FD),
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () {
-                                    if (track != null) showTrackContextMenu(context, track);
-                                  },
-                                  icon: const Icon(Icons.more_vert, color: Colors.white, size: 23),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-
-                        // Center Area: Lyrics OR Cover (with horizontal track swipe!)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _showLyrics
-                                ? ShaderMask(
-                                    shaderCallback: (rect) => const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-                                      stops: [0.0, 0.08, 0.88, 1.0],
-                                    ).createShader(rect),
-                                    blendMode: BlendMode.dstIn,
-                                    child: _buildLyricsView(player),
-                                  )
-                                : GestureDetector(
-                                    onHorizontalDragUpdate: (d) =>
-                                        setState(() => _coverSwipeX = (_coverSwipeX + d.delta.dx).clamp(-100.0, 100.0)),
-                                    onHorizontalDragEnd: (d) {
-                                      final v = d.primaryVelocity ?? 0;
-                                      if (_coverSwipeX < -44 || v < -420) {
-                                        HapticFeedback.lightImpact();
-                                        player.next();
-                                      } else if (_coverSwipeX > 44 || v > 420) {
-                                        HapticFeedback.lightImpact();
-                                        player.prev();
-                                      }
-                                      setState(() => _coverSwipeX = 0);
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: _coverSwipeX == 0 ? const Duration(milliseconds: 200) : Duration.zero,
-                                      transform: Matrix4.translationValues(_coverSwipeX * 0.45, 0, 0),
-                                      child: _buildCenterCover(store.fpDisplayMode, track),
-                                    ),
-                                  ),
                           ),
                         ),
 
-                        // Track Title & Clickable Artist
+                      // Track title + artist with mini circular avatar (hidden in karaoke mode because it's in top pill!)
+                      if (!_showLyrics) ...[
+                        const SizedBox(height: 10),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: store.fpTitleAlign == 'left' ? Alignment.centerLeft : Alignment.center,
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                                store.fpTitleAlign == 'left' ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      track?.title ?? 'Нет трека',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: store.headingStyle(22, color: Colors.white),
-                                    ),
-                                  ),
-                                  if (track != null)
-                                    Container(
-                                      margin: const EdgeInsets.only(left: 8),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: track.sourceColor.withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        track.sourceBadge,
-                                        style: TextStyle(color: track.sourceColor, fontSize: 10.5, fontWeight: FontWeight.w800),
-                                      ),
-                                    ),
-                                ],
+                              Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: store.fpTitleAlign == 'left' ? TextAlign.left : TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
                               const SizedBox(height: 5),
                               GestureDetector(
                                 onTap: () {
-                                  if (track == null) return;
                                   HapticFeedback.selectionClick();
                                   openArtistPage(
                                     context,
-                                    id: track.artistId ?? '',
                                     name: track.artist.split(',').first.trim(),
+                                    id: track.artistId ?? '',
                                     source: track.source,
                                     avatar: track.cover,
                                   );
                                 },
                                 child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    ClipOval(
-                                      child: SizedBox(
-                                        width: 19,
-                                        height: 19,
-                                        child: _coverImage(track?.cover, fit: BoxFit.cover),
-                                      ),
+                                    NexoryCover(
+                                      url: track.cover,
+                                      width: 18,
+                                      height: 18,
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
+                                    const SizedBox(width: 6),
+                                    Flexible(
                                       child: Text(
-                                        '${track?.artist ?? '—'} ›',
+                                        track.artist,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 14.5, fontWeight: FontWeight.w500),
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 14),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Seekbar
-                        SeekbarWidget(
-                          position: player.position,
-                          duration: player.duration,
-                          style: store.seekbarStyle,
-                          isPlaying: player.isPlaying,
-                          onSeek: player.seek,
-                        ),
-
-                        // Timecodes + Next track capsule (tap opens Queue!)
-                        Row(
-                          children: [
-                            Text(
-                              _fmt(player.position),
-                              style: const TextStyle(fontFamily: 'MedeoMono', color: Color(0xA6FFFFFF), fontSize: 12),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Center(
-                                child: GestureDetector(
-                                  onTap: () => showQueueBottomSheet(context),
+                              if (player.activeUncensoredBadge != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.11),
+                                      color: Colors.white.withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
-                                      next != null ? 'Далее: ${next.title}' : 'Открыть очередь',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: Color(0xD9FFFFFF), fontSize: 11.5),
+                                      player.activeUncensoredBadge!,
+                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
+
+                      // Waveform Seekbar + timestamps + transient "Далее: ..." pill (frames 02:01, 02:18, 02:20!)
+                      SeekbarWidget(
+                        position: player.position,
+                        duration: player.duration,
+                        style: store.seekbarStyle,
+                        isPlaying: player.isPlaying,
+                        onSeek: player.seek,
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        height: 24,
+                        child: Row(
+                          children: [
+                            Text(
+                              _fmt(player.position),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.70), fontSize: 12),
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: _showLyrics
+                                    ? Text(
+                                        'Зажмите текст для настроек',
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 11.5),
+                                      )
+                                    : AnimatedOpacity(
+                                        opacity: (_showUpNextPill && player.nextTrack != null) ? 1.0 : 0.0,
+                                        duration: const Duration(milliseconds: 280),
+                                        child: player.nextTrack == null
+                                            ? const SizedBox.shrink()
+                                            : Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white.withValues(alpha: 0.13),
+                                                  borderRadius: BorderRadius.circular(999),
+                                                ),
+                                                child: Text(
+                                                  'Далее: ${player.nextTrack!.title}',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w500),
+                                                ),
+                                              ),
+                                      ),
                               ),
                             ),
-                            const SizedBox(width: 10),
                             Text(
                               _fmt(player.duration),
-                              style: const TextStyle(fontFamily: 'MedeoMono', color: Color(0xA6FFFFFF), fontSize: 12),
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.70), fontSize: 12),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                      ),
+                      const SizedBox(height: 16),
 
-                        // Main Controls Glass Capsule
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(32),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                            child: Container(
-                              height: 70,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(32),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  IconButton(
-                                    onPressed: () {
-                                      HapticFeedback.selectionClick();
-                                      player.toggleRepeat();
-                                    },
-                                    icon: SolarIcon(
-                                      'repeat-linear',
-                                      size: 22,
-                                      color: player.loopMode == LoopMode.off ? Colors.white54 : Colors.white,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed: () {
-                                      HapticFeedback.lightImpact();
-                                      player.prev();
-                                    },
-                                    icon: const SolarIcon('skip-previous-bold', size: 26, color: Colors.white),
-                                  ),
-                                  IconButton(
-                                    onPressed: () {
-                                      HapticFeedback.mediumImpact();
-                                      player.togglePlay();
-                                    },
-                                    icon: player.isLoading
-                                        ? const SizedBox(
-                                            width: 28,
-                                            height: 28,
-                                            child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
-                                          )
-                                        : SolarIcon(
-                                            player.isPlaying ? 'pause-bold' : 'play-bold',
-                                            size: 32,
-                                            color: Colors.white,
-                                          ),
-                                  ),
-                                  IconButton(
-                                    onPressed: () {
-                                      HapticFeedback.lightImpact();
-                                      player.next();
-                                    },
-                                    icon: const SolarIcon('skip-next-bold', size: 26, color: Colors.white),
-                                  ),
-                                  IconButton(
-                                    onPressed: () {
-                                      HapticFeedback.selectionClick();
-                                      player.toggleShuffle();
-                                    },
-                                    icon: SolarIcon(
-                                      'shuffle-linear',
-                                      size: 22,
-                                      color: player.shuffle ? Colors.white : Colors.white54,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
+                      // Wide frosted glass transport pill (EXACT match to 02:01, 02:18!)
+                      _buildTransportPill(player),
 
-                        // Bottom Action Pills: (+ / Heart / Wave) and (T / Queue / Style)
+                      if (!_showLyrics) ...[
+                        const SizedBox(height: 18),
+                        // Bottom corner frosted glass pills: Left (+, ♡, ↓) | Right (T, 🎚️) — EXACT match to 02:01!
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            _glassPill(
+                            _glassPillGroup(
                               children: [
-                                IconButton(
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
+                                _pillIconBtn(
+                                  icon: Icon(Icons.add_rounded, size: 22, color: Colors.white.withValues(alpha: 0.90)),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
                                     widget.onAddToPlaylist();
                                   },
-                                  icon: const Icon(Icons.add, color: Colors.white, size: 22),
                                 ),
-                                IconButton(
-                                  onPressed: () {
-                                    if (track == null) return;
-                                    HapticFeedback.mediumImpact();
-                                    store.toggleLike(track);
-                                  },
+                                _pillIconBtn(
                                   icon: SolarIcon(
                                     liked ? 'heart-bold' : 'heart-linear',
-                                    size: 21,
-                                    color: liked ? const Color(0xFFFF4D6D) : Colors.white,
+                                    size: 20,
+                                    color: liked ? const Color(0xFFFF4D6D) : Colors.white.withValues(alpha: 0.90),
                                   ),
-                                ),
-                                IconButton(
-                                  onPressed: () {
-                                    if (track == null) return;
+                                  onTap: () {
                                     HapticFeedback.lightImpact();
-                                    player.startWaveByTrack(track);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(content: Text('Запускаем волну похожих треков...')),
-                                    );
+                                    store.toggleLike(track);
                                   },
-                                  icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 20),
+                                ),
+                                _pillIconBtn(
+                                  icon: SolarIcon(
+                                    'download-minimalistic-linear',
+                                    size: 20,
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                  ),
+                                  onTap: () async {
+                                    HapticFeedback.lightImpact();
+                                    final ok = await player.findAndPlayUncensored(track);
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(ok ? 'Найдена версия без цензуры' : 'Альтернатива не найдена'),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  },
                                 ),
                               ],
                             ),
-                            _glassPill(
+                            _glassPillGroup(
                               children: [
-                                IconButton(
-                                  onPressed: () {
+                                _pillIconBtn(
+                                  icon: const Text(
+                                    'T',
+                                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                                  ),
+                                  onTap: () {
                                     HapticFeedback.selectionClick();
                                     setState(() => _showLyrics = !_showLyrics);
                                   },
-                                  icon: Text(
-                                    'T',
-                                    style: TextStyle(
-                                      color: _showLyrics ? Colors.white : Colors.white70,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                                ),
+                                _pillIconBtn(
+                                  icon: SolarIcon(
+                                    'tuning-2-linear',
+                                    size: 20,
+                                    color: Colors.white.withValues(alpha: 0.90),
                                   ),
-                                ),
-                                IconButton(
-                                  onPressed: () => showQueueBottomSheet(context),
-                                  icon: const Icon(Icons.queue_music_rounded, color: Colors.white, size: 22),
-                                ),
-                                IconButton(
-                                  onPressed: () => _openPlayerOptions(context),
-                                  icon: const SolarIcon('tuning-2-linear', size: 20, color: Colors.white),
+                                  onTap: () => _openAudioFxSheet(context),
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
               ],
@@ -758,18 +875,224 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     );
   }
 
-  Widget _glassPill({required List<Widget> children}) {
+  Widget _buildTopBar(BuildContext context, NexoryPlayer player, Track track) {
+    return Row(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(context).pop(),
+          child: const SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(child: Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 28)),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Center(
+            child: _showLyrics
+                // Compact top track pill during Karaoke mode (frames 02:05, 02:13!)
+                ? GestureDetector(
+                    onTap: () => setState(() => _showLyrics = false),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.34),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              NexoryCover(url: track.cover, width: 32, height: 32, borderRadius: BorderRadius.circular(8)),
+                              const SizedBox(width: 9),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      track.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                    ),
+                                    Text(
+                                      track.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                // Frosted Queue/Context pill ("🎵 Плейлист  N") — EXACT match to frames 02:01, 02:18!
+                : GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      showQueueBottomSheet(context);
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.34),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.music_note_rounded, color: Colors.white, size: 15),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  player.queueContext,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${player.queue.length}',
+                                  style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showTrackContextMenu(context, track),
+          child: const SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(child: Icon(Icons.more_vert_rounded, color: Colors.white, size: 22)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTransportPill(NexoryPlayer player) {
+    final loopOn = player.loopMode != LoopMode.off;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(999),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
-          height: 48,
+          height: 64,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 0.6),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  player.cycleLoop();
+                },
+                icon: Icon(
+                  player.loopMode == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                  size: 22,
+                  color: loopOn ? Colors.white : Colors.white.withValues(alpha: 0.48),
+                ),
+              ),
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  player.prev();
+                },
+                icon: const SolarIcon('skip-previous-bold', size: 24, color: Colors.white),
+              ),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  player.togglePlay();
+                },
+                child: SizedBox(
+                  width: 54,
+                  height: 54,
+                  child: Center(
+                    child: player.isLoading
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                          )
+                        : SolarIcon(
+                            player.isPlaying ? 'pause-bold' : 'play-bold',
+                            size: 32,
+                            color: Colors.white,
+                          ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  player.next();
+                },
+                icon: const SolarIcon('skip-next-bold', size: 24, color: Colors.white),
+              ),
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  player.toggleShuffle();
+                },
+                icon: SolarIcon(
+                  'shuffle-linear',
+                  size: 21,
+                  color: player.shuffle ? Colors.white : Colors.white.withValues(alpha: 0.48),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _glassPillGroup({required List<Widget> children}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        child: Container(
+          height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            color: Colors.white.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 0.6),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: children),
         ),
@@ -777,38 +1100,113 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     );
   }
 
-  Widget _buildBackground(Track? track, String bgMode) {
-    if (bgMode == 'dim') return Container(color: const Color(0xFF070709));
-    final isAnimated = bgMode == 'animated' || bgMode == 'blob';
+  Widget _pillIconBtn({required Widget icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(width: 42, height: 42, child: Center(child: icon)),
+    );
+  }
+
+  Widget _buildVinylCover(Track track, bool playing) {
+    return AnimatedBuilder(
+      animation: _vinylCtrl,
+      builder: (_, child) {
+        final angle = playing ? _vinylCtrl.value * math.pi * 2 : 0.0;
+        return Transform.rotate(angle: angle, child: child);
+      },
+      child: Container(
+        width: 286,
+        height: 286,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFF0E0E10),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 34)],
+        ),
+        padding: const EdgeInsets.all(22),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            NexoryCover(url: track.cover, width: 242, height: 242, borderRadius: BorderRadius.circular(999)),
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: Colors.black,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white24, width: 2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBackground(Track track, String mode) {
+    if (mode == 'standard' || mode == 'dim') {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if ((track.cover ?? '').isNotEmpty)
+            Opacity(
+              opacity: mode == 'dim' ? 0.28 : 0.16,
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+                child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+              ),
+            ),
+          Container(color: Colors.black.withValues(alpha: 0.62)),
+        ],
+      );
+    }
+
+    if (mode == 'blur') {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if ((track.cover ?? '').isNotEmpty)
+            ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 52, sigmaY: 52),
+              child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+            ),
+          Container(color: Colors.black.withValues(alpha: 0.44)),
+        ],
+      );
+    }
+
+    // Animated / Blob breathing cover background (frames 02:01 – 02:20)
     return AnimatedBuilder(
       animation: _bgCtrl,
       builder: (_, __) {
         final a = _bgCtrl.value * math.pi * 2;
-        final dx = isAnimated ? math.sin(a) * 26.0 : 0.0;
-        final dy = isAnimated ? math.cos(a * 0.8) * 22.0 : 0.0;
-        final sc = isAnimated ? 1.56 + 0.08 * math.sin(a) : 1.52;
+        final dx = math.sin(a) * 26;
+        final dy = math.cos(a * 0.8) * 22;
+        final scale = 1.24 + 0.08 * math.sin(a * 1.4);
         return Stack(
           fit: StackFit.expand,
           children: [
-            Transform.translate(
-              offset: Offset(dx, dy),
-              child: Transform.scale(
-                scale: sc,
-                alignment: Alignment.topCenter,
-                child: NexoryCover(url: track?.cover, fit: BoxFit.cover),
-              ),
-            ),
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 56, sigmaY: 56),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: bgMode == 'blob'
-                        ? [Colors.black.withValues(alpha: 0.16), Colors.black.withValues(alpha: 0.50)]
-                        : [Colors.black.withValues(alpha: 0.22), Colors.black.withValues(alpha: 0.62)],
+            if ((track.cover ?? '').isNotEmpty)
+              Transform.translate(
+                offset: Offset(dx, dy),
+                child: Transform.scale(
+                  scale: scale,
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: mode == 'blob' ? 75 : 54, sigmaY: mode == 'blob' ? 75 : 54),
+                    child: NexoryCover(url: track.cover, fit: BoxFit.cover),
                   ),
+                ),
+              ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.18),
+                    Colors.black.withValues(alpha: 0.48),
+                    Colors.black.withValues(alpha: 0.72),
+                  ],
                 ),
               ),
             ),
@@ -818,119 +1216,95 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     );
   }
 
-  Widget _buildCenterCover(String mode, Track? track) {
-    if (mode == 'large') return const SizedBox.expand();
-    if (mode == 'vinyl') {
-      return Center(
-        child: RotationTransition(
-          turns: _vinylCtrl,
-          child: Container(
-            width: 256,
-            height: 256,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF0B0B10), width: 16),
-              boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 34)],
-            ),
-            child: ClipOval(child: _coverImage(track?.cover, fit: BoxFit.cover)),
-          ),
-        ),
-      );
-    }
-    return Center(
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 36, offset: const Offset(0, 14))],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: SizedBox(
-            width: 282,
-            height: 282,
-            child: _coverImage(track?.cover, fit: BoxFit.cover),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLyricsView(NexoryPlayer player) {
-    final store = context.read<NexoryStore>();
+  /// Authentic Dotify Progressive-Blur Synced Karaoke (frames 02:05, 02:10, 02:13, 02:15)
+  Widget _buildKaraokeView(NexoryPlayer player) {
     final lyr = player.lyrics;
-    if (!lyr.ok) {
-      return const Center(
-        child: Text('Текст не найден', style: TextStyle(color: Colors.white60, fontSize: 16)),
+    if (!lyr.hasAny) {
+      return Center(
+        child: Text(
+          'Текст для этого трека не найден',
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 16),
+        ),
       );
     }
-    if (lyr.synced.isNotEmpty) {
-      final activeIdx = player.currentLyricIndex();
-      if (activeIdx != _lastLyricIdx && activeIdx >= 0) {
+
+    if (lyr.isSynced) {
+      final posSec = player.position.inMilliseconds / 1000.0;
+      int activeIdx = 0;
+      for (int i = 0; i < lyr.lines.length; i++) {
+        if (lyr.lines[i].timeSec <= posSec + 0.15) activeIdx = i;
+      }
+      if (activeIdx != _lastLyricIdx) {
         _lastLyricIdx = activeIdx;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!_lyricsScroll.hasClients) return;
-          final max = _lyricsScroll.position.maxScrollExtent;
-          final target = (activeIdx * 54.0 - 110.0).clamp(0.0, max);
-          _lyricsScroll.animateTo(
-            target,
-            duration: const Duration(milliseconds: 420),
-            curve: Curves.easeOutCubic,
-          );
+          if (_lyricsScroll.hasClients) {
+            final target = (activeIdx * 66.0 - 150.0).clamp(0.0, _lyricsScroll.position.maxScrollExtent);
+            _lyricsScroll.animateTo(target, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
+          }
         });
       }
-      return ListView.builder(
-        controller: _lyricsScroll,
-        padding: const EdgeInsets.symmetric(vertical: 48),
-        itemCount: lyr.synced.length,
-        itemBuilder: (ctx, i) {
-          final line = lyr.synced[i];
-          final active = i == activeIdx;
-          final passed = activeIdx >= 0 && i < activeIdx;
-          final dist = activeIdx < 0 ? 1 : (i - activeIdx).abs();
-          final blurSigma = active ? 0.0 : (dist == 1 ? 0.8 : (dist == 2 ? 1.8 : 2.8));
-          return GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              player.seek(Duration(milliseconds: (line.timeSec * 1000).round()));
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: AnimatedScale(
-                scale: active ? 1.03 : 0.94,
-                alignment: Alignment.centerLeft,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                child: AnimatedOpacity(
-                  opacity: active ? 1.0 : (passed ? 0.40 : (dist == 1 ? 0.48 : 0.25)),
-                  duration: const Duration(milliseconds: 300),
+
+      return GestureDetector(
+        onLongPress: () => _openAudioFxSheet(context),
+        child: ShaderMask(
+          shaderCallback: (rect) => const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: [0.0, 0.12, 0.86, 1.0],
+            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+          ).createShader(rect),
+          blendMode: BlendMode.dstIn,
+          child: ListView.builder(
+            controller: _lyricsScroll,
+            padding: const EdgeInsets.symmetric(vertical: 90, horizontal: 4),
+            itemCount: lyr.lines.length,
+            itemBuilder: (_, i) {
+              final line = lyr.lines[i];
+              final dist = (i - activeIdx).abs();
+              final isActive = i == activeIdx;
+              final blurSigma = isActive ? 0.0 : (dist * 1.45).clamp(0.8, 5.0);
+              final opacity = isActive ? 1.0 : (0.50 - dist * 0.08).clamp(0.18, 0.50);
+
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  player.seek(Duration(milliseconds: (line.timeSec * 1000).round()));
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
                   child: ImageFiltered(
                     imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                    child: Text(
-                      line.text,
+                    child: AnimatedDefaultTextStyle(
+                      duration: const Duration(milliseconds: 220),
                       style: TextStyle(
-                        fontFamily: store.fontFamily,
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        height: 1.30,
-                        shadows: active ? const [Shadow(color: Color(0x55FFFFFF), blurRadius: 16)] : null,
+                        fontFamily: context.read<NexoryStore>().fontFamily,
+                        color: Colors.white.withValues(alpha: opacity),
+                        fontSize: isActive ? 23.5 : 21.0,
+                        fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                        height: 1.25,
                       ),
+                      child: Text(line.text),
                     ),
                   ),
                 ),
-              ),
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       );
     }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: Text(lyr.plain, style: const TextStyle(color: Colors.white70, fontSize: 16, height: 1.55)),
-    );
-  }
 
-  Widget _coverImage(String? url, {BoxFit fit = BoxFit.cover}) {
-    return NexoryCover(url: url, fit: fit);
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 4),
+      child: Text(
+        lyr.plainText,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.88),
+          fontSize: 19,
+          fontWeight: FontWeight.w600,
+          height: 1.5,
+        ),
+      ),
+    );
   }
 }

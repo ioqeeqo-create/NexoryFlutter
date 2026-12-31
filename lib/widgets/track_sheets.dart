@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,7 @@ import 'solar_icon.dart';
 void openArtistPage(BuildContext context, {String id = '', required String name, String source = '', String? avatar}) {
   if (name.trim().isEmpty || name.trim() == '—') return;
   Navigator.of(context).push(
-    MaterialPageRoute(
+    CupertinoPageRoute(
       builder: (_) => ArtistScreen(
         artistId: id,
         artistName: name,
@@ -26,7 +27,7 @@ void openArtistPage(BuildContext context, {String id = '', required String name,
 
 void openPlaylistModalScreen(BuildContext context, PlaylistModel collection, {bool allowSaveToLibrary = true}) {
   Navigator.of(context).push(
-    MaterialPageRoute(
+    CupertinoPageRoute(
       builder: (_) => _CollectionDetailScreen(
         collection: collection,
         allowSaveToLibrary: allowSaveToLibrary,

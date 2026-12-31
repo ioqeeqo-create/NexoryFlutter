@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Authentic Dotify Mobile organic morphing dot-matrix metaball orb (frames 00:05–00:13).
+/// Pure crisp monochrome halftone dots on clean background — zero muddy spotlight circles.
 class WaveDotMatrix extends StatefulWidget {
   final bool isPlaying;
   final VoidCallback onTap;
@@ -16,8 +18,8 @@ class WaveDotMatrix extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     this.dotColor = Colors.white,
-    this.glowColor = const Color(0xFF8B5CF6),
-    this.size = 286,
+    this.glowColor = Colors.white,
+    this.size = 300,
   });
 
   @override
@@ -43,8 +45,8 @@ class _WaveDotMatrixState extends State<WaveDotMatrix> with SingleTickerProvider
     final now = DateTime.now();
     final dt = (now.difference(_lastTick).inMicroseconds / 1000000.0).clamp(0.0, 0.05);
     _lastTick = now;
-    _tAcc += dt * (widget.isPlaying ? 1.85 : 1.0);
-    _rippleStrength *= 0.91;
+    _tAcc += dt * (widget.isPlaying ? 1.55 : 0.72);
+    _rippleStrength *= 0.90;
     if (_rippleStrength < 0.01) _rippleStrength = 0;
   }
 
@@ -74,11 +76,10 @@ class _WaveDotMatrixState extends State<WaveDotMatrix> with SingleTickerProvider
         animation: _ctrl,
         builder: (context, _) {
           return CustomPaint(
-            painter: _WaveMatrixPainter(
+            painter: _DotifyMetaballPainter(
               t: _tAcc,
               isPlaying: widget.isPlaying,
               dotColor: widget.dotColor,
-              glowColor: widget.glowColor,
               ripplePos: _ripplePos,
               rippleStrength: _rippleStrength,
             ),
@@ -90,19 +91,17 @@ class _WaveDotMatrixState extends State<WaveDotMatrix> with SingleTickerProvider
   }
 }
 
-class _WaveMatrixPainter extends CustomPainter {
+class _DotifyMetaballPainter extends CustomPainter {
   final double t;
   final bool isPlaying;
   final Color dotColor;
-  final Color glowColor;
   final Offset? ripplePos;
   final double rippleStrength;
 
-  _WaveMatrixPainter({
+  _DotifyMetaballPainter({
     required this.t,
     required this.isPlaying,
     required this.dotColor,
-    required this.glowColor,
     required this.ripplePos,
     required this.rippleStrength,
   });
@@ -115,70 +114,64 @@ class _WaveMatrixPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height);
-    final step = side / 39.0;
-    final cx = size.width / 2;
-    final cy = size.height / 2;
+    const cols = 38;
+    final step = side / cols;
+    final ox = (size.width - side) / 2;
+    final oy = (size.height - side) / 2;
+    final half = side / 2;
 
-    // Focused ambient mood glow behind the halftone orb (matches Desktop v1.7.5+)
-    final pulse = 0.92 + 0.08 * math.sin(t * 1.1);
-    final glowRadius = side * 0.44 * pulse;
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          glowColor.withValues(alpha: isPlaying ? 0.28 : 0.17),
-          glowColor.withValues(alpha: isPlaying ? 0.10 : 0.05),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.55, 1.0],
-      ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowRadius));
-    canvas.drawCircle(Offset(cx, cy), glowRadius, glowPaint);
+    // 4 organic metaballs drifting smoothly so the silhouette constantly morphs
+    // between 2-lobe bean, heart-like blob, and split-lobe shape just like Dotify Mobile!
+    final b1x = math.cos(t * 0.52) * 0.34;
+    final b1y = math.sin(t * 0.41) * 0.30 - 0.08;
+    final b2x = math.cos(t * 0.37 + 2.2) * 0.38;
+    final b2y = math.sin(t * 0.49 + 1.1) * 0.32 + 0.06;
+    final b3x = math.cos(t * 0.63 + 4.3) * 0.30;
+    final b3y = math.sin(t * 0.33 + 3.4) * 0.36;
+    final b4x = math.sin(t * 0.29 + 0.7) * 0.24;
+    final b4y = math.cos(t * 0.44 + 2.6) * 0.26;
 
-    final balls = List.generate(3, (i) {
-      final a = (i * math.pi * 2) / 3 + t * 0.42;
-      final orbit = 0.29 + 0.11 * math.sin(t * 0.83 + i * 2.1) + 0.06 * math.cos(t * 0.51 - i);
-      final bx = orbit * math.cos(a) + 0.10 * math.sin(t * 0.66 + i * 1.7);
-      final by = orbit * math.sin(a) + 0.08 * math.cos(t * 0.73 + i * 2);
-      final r = 0.34 + 0.05 * math.sin(t * 0.91 + i * 2.4) + (isPlaying ? 0.03 : 0.0);
-      final z = 0.5 + 0.5 * math.sin(t * 0.7 + i * 2.1);
-      return [bx, by, r, z];
-    });
+    final pulse = isPlaying ? (1.0 + 0.06 * math.sin(t * 3.1)) : 1.0;
+    final paint = Paint()..style = PaintingStyle.fill;
 
-    final rx = ripplePos != null ? (ripplePos!.dx / size.width) * 2 - 1 : 0.0;
-    final ry = ripplePos != null ? (ripplePos!.dy / size.height) * 2 - 1 : 0.0;
-    final dotPaint = Paint();
+    for (int gy = 0; gy < cols; gy++) {
+      final py = oy + (gy + 0.5) * step;
+      final ny = (py - (oy + half)) / half;
+      for (int gx = 0; gx < cols; gx++) {
+        final px = ox + (gx + 0.5) * step;
+        final nx = (px - (ox + half)) / half;
 
-    for (int j = -19; j <= 19; j++) {
-      for (int i = -19; i <= 19; i++) {
-        final x = i / 19.0;
-        final y = j / 19.0;
-        double field = 0;
-        double depth = 0;
-        for (int b = 0; b < 3; b++) {
-          final dx = x - balls[b][0];
-          final dy = y - balls[b][1];
-          final r = balls[b][2];
-          final f = math.exp(-((dx * dx + dy * dy) / (r * r)) * 1.15);
-          field += f;
-          depth += f * balls[b][3];
+        // Soft circular boundary so dots never clip hard against the square box
+        final radial2 = nx * nx + ny * ny;
+        if (radial2 > 0.98) continue;
+
+        final d1 = (nx - b1x) * (nx - b1x) + (ny - b1y) * (ny - b1y) + 0.015;
+        final d2 = (nx - b2x) * (nx - b2x) + (ny - b2y) * (ny - b2y) + 0.015;
+        final d3 = (nx - b3x) * (nx - b3x) + (ny - b3y) * (ny - b3y) + 0.018;
+        final d4 = (nx - b4x) * (nx - b4x) + (ny - b4y) * (ny - b4y) + 0.020;
+
+        var field = (0.088 / d1 + 0.082 / d2 + 0.064 / d3 + 0.052 / d4) * pulse;
+        field *= _smooth(0.98, 0.72, radial2);
+
+        if (ripplePos != null && rippleStrength > 0.01) {
+          final rdx = (px - ripplePos!.dx) / half;
+          final rdy = (py - ripplePos!.dy) / half;
+          final rd = math.sqrt(rdx * rdx + rdy * rdy);
+          field += rippleStrength * 0.42 * math.exp(-((rd - (1.0 - rippleStrength) * 0.9) * 5.0).abs());
         }
-        if (rippleStrength > 0.02 && ripplePos != null) {
-          final rd = math.sqrt((x - rx) * (x - rx) + (y - ry) * (y - ry));
-          field += math.exp(-rd * rd * 10) * rippleStrength * 0.28;
-        }
-        final scale = _smooth(0.16, 0.38, field);
-        if (scale < 0.02) continue;
-        final shade = (1.0 - 0.16 * math.pow(depth / field, 2)).clamp(0.80, 1.0);
-        final tinted = Color.lerp(glowColor, dotColor, 0.78) ?? dotColor;
-        dotPaint.color = Color.lerp(Colors.black, tinted, shade) ?? dotColor;
-        canvas.drawCircle(
-          Offset(i * step + cx, j * step + cy),
-          step * 0.45 * scale,
-          dotPaint,
-        );
+
+        // Map field to crisp dot radius (0 -> step*0.43)
+        final strength = _smooth(0.68, 1.85, field);
+        if (strength <= 0.04) continue;
+
+        final r = step * (0.11 + 0.33 * strength);
+        final alpha = (0.28 + 0.72 * strength).clamp(0.0, 1.0);
+        paint.color = dotColor.withValues(alpha: alpha);
+        canvas.drawCircle(Offset(px, py), r, paint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _WaveMatrixPainter old) => true;
+  bool shouldRepaint(covariant _DotifyMetaballPainter old) => true;
 }

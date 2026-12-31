@@ -1,7 +1,9 @@
 import 'dart:math' as math;
+import 'dart:ui';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lottie/lottie.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import '../models/track.dart';
 import '../services/nexory_api.dart';
@@ -19,95 +21,81 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
-  int _tab = 0; // 0: Все, 1: Плейлисты, 2: Исполнители, 3: Импорт
-  int _importMode = 0; // 0: По ссылке, 1: Списком
-  bool _newestFirst = true;
-  String _filterQuery = '';
+  int _tab = 1; // 0: Все, 1: Плейлисты (default like video 00:00/00:20), 2: Альбомы, 3: Артисты
+  bool _sortDesc = true;
   bool _showSearch = false;
-  String? _openedPlaylistId;
-  bool _openedLikes = false;
-  double _detailDragX = 0;
-  bool _detailDragging = false;
-
-  final _searchCtrl = TextEditingController();
-  final _urlCtrl = TextEditingController();
-  final _textListCtrl = TextEditingController();
-  final _textNameCtrl = TextEditingController();
-  bool _importing = false;
-  String? _importStatus;
-  bool _importOk = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
 
   @override
   void dispose() {
     _searchCtrl.dispose();
-    _urlCtrl.dispose();
-    _textListCtrl.dispose();
-    _textNameCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _doImportUrl() async {
-    final link = _urlCtrl.text.trim();
-    if (link.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _importing = true;
-      _importStatus = null;
-      _importOk = false;
-    });
-    try {
-      final pl = await context.read<NexoryApi>().importByLink(link);
-      if (!mounted) return;
-      context.read<NexoryStore>().addPlaylist(pl.name, tracks: pl.tracks, coverData: pl.coverData);
-      _urlCtrl.clear();
-      setState(() {
-        _importOk = true;
-        _importStatus = 'Импортировано: ${pl.name} (${pl.tracks.length} треков)';
-        _tab = 1;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _importOk = false;
-          _importStatus = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
+  String _pluralTracks(int n) {
+    final mod100 = n % 100;
+    final mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 14) return '$n треков';
+    if (mod10 == 1) return '$n трек';
+    if (mod10 >= 2 && mod10 <= 4) return '$n трека';
+    return '$n треков';
   }
 
-  Future<void> _doImportText() async {
-    final raw = _textListCtrl.text.trim();
-    if (raw.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      _importing = true;
-      _importStatus = null;
-      _importOk = false;
-    });
-    try {
-      final name = _textNameCtrl.text.trim().isEmpty ? 'Импорт списком' : _textNameCtrl.text.trim();
-      final pl = await context.read<NexoryApi>().importFromTextList(raw, name: name);
-      if (!mounted) return;
-      context.read<NexoryStore>().addPlaylist(pl.name, tracks: pl.tracks, coverData: pl.coverData);
-      _textListCtrl.clear();
-      _textNameCtrl.clear();
-      setState(() {
-        _importOk = true;
-        _importStatus = 'Найдено и добавлено: ${pl.tracks.length} треков';
-        _tab = 1;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _importOk = false;
-          _importStatus = e.toString().replaceFirst('Exception: ', '');
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
+  void _openPlaylistDetail(PlaylistModel playlist, {bool isLikes = false}) {
+    Navigator.of(context).push(
+      CupertinoPageRoute(
+        builder: (_) => _DotifyPlaylistDetailPage(
+          playlist: playlist,
+          isLikes: isLikes,
+        ),
+      ),
+    );
+  }
+
+  void _openAddOrImportMenu() {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF121215),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.download_for_offline_outlined, color: Colors.white),
+                title: const Text('Перенести плейлист', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                subtitle: const Text('По ссылке (YM, Spotify, Deezer, SC, VK, YT) или списком', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    CupertinoPageRoute(builder: (_) => const _DotifyImportScreen()),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.playlist_add_rounded, color: Colors.white),
+                title: const Text('Создать плейлист', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Новый пустой локальный плейлист', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _createPlaylistDialog();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _createPlaylistDialog() {
@@ -115,55 +103,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF14151A),
+        backgroundColor: const Color(0xFF141418),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: const Text('Новый плейлист', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
           style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             hintText: 'Название плейлиста',
-            hintStyle: TextStyle(color: Colors.white38),
+            hintStyle: const TextStyle(color: Colors.white38),
+            filled: true,
+            fillColor: const Color(0xFF1E1E24),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          TextButton(
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена', style: TextStyle(color: Colors.white54))),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99))),
             onPressed: () {
-              if (ctrl.text.trim().isNotEmpty) {
-                context.read<NexoryStore>().addPlaylist(ctrl.text.trim());
+              final name = ctrl.text.trim();
+              if (name.isNotEmpty) {
+                context.read<NexoryStore>().addPlaylist(name);
               }
               Navigator.pop(ctx);
             },
-            child: const Text('Создать', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _renamePlaylistDialog(PlaylistModel pl) {
-    final ctrl = TextEditingController(text: pl.name);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF14151A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('Переименовать', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
-          TextButton(
-            onPressed: () {
-              context.read<NexoryStore>().renamePlaylist(pl.id, ctrl.text);
-              Navigator.pop(ctx);
-            },
-            child: const Text('Сохранить', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            child: const Text('Создать', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -173,183 +139,456 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NexoryStore>();
-    final player = context.watch<NexoryPlayer>();
     final fg = store.textColor;
     final muted = store.subTextColor;
     final card = store.cardColor;
+    final isLight = store.isLight;
 
-    final q = _filterQuery.trim().toLowerCase();
-    final rawPls = _newestFirst ? store.playlists : store.playlists.reversed.toList();
-    final pls = q.isEmpty
-        ? rawPls
-        : rawPls.where((p) => p.name.toLowerCase().contains(q)).toList();
+    final q = _searchQuery.trim().toLowerCase();
+    var playlists = store.playlists
+        .where((p) => q.isEmpty || p.name.toLowerCase().contains(q))
+        .toList();
+    if (!_sortDesc) playlists = playlists.reversed.toList();
 
-    final inDetail = _openedLikes || _openedPlaylistId != null;
+    final artists = store.subscribedArtists
+        .where((a) => q.isEmpty || a.name.toLowerCase().contains(q))
+        .toList();
+
+    // Albums collected from likes & recent
+    final albumMap = <String, List<Track>>{};
+    for (final t in [...store.likes, ...store.recent]) {
+      final alName = (t.album ?? '').trim();
+      if (alName.isNotEmpty) {
+        albumMap.putIfAbsent(alName, () => []).add(t);
+      }
+    }
+    final albums = albumMap.entries
+        .where((e) => q.isEmpty || e.key.toLowerCase().contains(q))
+        .toList();
+
+    final pillBg = isLight ? Colors.black.withValues(alpha: 0.06) : const Color(0xFF151518);
 
     return SafeArea(
       bottom: false,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        transitionBuilder: (child, anim) {
-          final isDetail = child.key == const ValueKey('detail');
-          final offset = isDetail
-              ? Tween(begin: const Offset(0.16, 0), end: Offset.zero).animate(anim)
-              : Tween(begin: const Offset(-0.08, 0), end: Offset.zero).animate(anim);
-          return SlideTransition(position: offset, child: FadeTransition(opacity: anim, child: child));
-        },
-        child: inDetail
-            ? KeyedSubtree(
-                key: const ValueKey('detail'),
-                child: _buildPlaylistDetail(store, player, fg, muted, card),
-              )
-            : Column(
-                key: const ValueKey('root'),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
-                    child: Row(
-                      children: [
-                        Text('Медиатека', style: store.headingStyle(26)),
-                        const Spacer(),
-                        IconButton(
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _showSearch = !_showSearch;
-                              if (!_showSearch) {
-                                _searchCtrl.clear();
-                                _filterQuery = '';
-                              }
-                            });
-                          },
-                          icon: SolarIcon('magnifer-linear', size: 21, color: _showSearch ? fg : muted),
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _newestFirst = !_newestFirst);
-                          },
-                          icon: Icon(
-                            _newestFirst ? Icons.south_rounded : Icons.north_rounded,
-                            color: muted,
-                            size: 20,
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: _createPlaylistDialog,
-                          icon: Icon(Icons.add_rounded, color: fg, size: 26),
-                        ),
-                      ],
-                    ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Top action bar: Left [Filter | Sort] pill, Right (Search) (Add/Import) circles — frames 00:00, 00:20
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Row(
+              children: [
+                Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(999),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _tab = (_tab + 1) % 4);
+                        },
+                        icon: Icon(Icons.filter_list_rounded, size: 20, color: fg),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _sortDesc = !_sortDesc);
+                        },
+                        icon: Icon(Icons.swap_vert_rounded, size: 20, color: fg),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                _circleTopBtn(
+                  bg: pillBg,
+                  icon: Icons.search_rounded,
+                  fg: fg,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _showSearch = !_showSearch;
+                      if (!_showSearch) {
+                        _searchCtrl.clear();
+                        _searchQuery = '';
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(width: 10),
+                _circleTopBtn(
+                  bg: pillBg,
+                  icon: Icons.add_rounded,
+                  fg: fg,
+                  onTap: _openAddOrImportMenu,
+                ),
+              ],
+            ),
+          ),
 
-                  if (_showSearch)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                      child: Container(
-                        height: 42,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: card,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: fg.withValues(alpha: 0.08)),
+          if (_showSearch)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 19, color: muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchCtrl,
+                        autofocus: true,
+                        style: TextStyle(color: fg, fontSize: 14.5),
+                        decoration: InputDecoration(
+                          hintText: 'Поиск в медиатеке',
+                          hintStyle: TextStyle(color: muted, fontSize: 14.5),
+                          border: InputBorder.none,
+                          isDense: true,
                         ),
-                        child: TextField(
-                          controller: _searchCtrl,
-                          onChanged: (v) => setState(() => _filterQuery = v),
-                          style: TextStyle(color: fg, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: 'Фильтр по медиатеке...',
-                            hintStyle: TextStyle(color: muted),
-                            border: InputBorder.none,
-                          ),
-                        ),
+                        onChanged: (v) => setState(() => _searchQuery = v),
                       ),
                     ),
-
-                  // 4 Clean Tabs (matches Desktop Library)
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        _tabPill(0, 'Все', fg, card),
-                        const SizedBox(width: 8),
-                        _tabPill(1, 'Плейлисты', fg, card),
-                        const SizedBox(width: 8),
-                        _tabPill(2, 'Исполнители', fg, card),
-                        const SizedBox(width: 8),
-                        _tabPill(3, 'Импорт', fg, card),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  Expanded(
-                    child: _tab == 3
-                        ? _buildImportTab(store, fg, muted, card)
-                        : (_tab == 2
-                            ? _buildArtistsTab(store, fg, muted, card)
-                            : _buildCollectionGrid(store, pls, _tab == 0, fg, muted, card)),
-                  ),
-                ],
+                    if (_searchQuery.isNotEmpty)
+                      GestureDetector(
+                        onTap: () {
+                          _searchCtrl.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                        child: Icon(Icons.close_rounded, size: 18, color: muted),
+                      ),
+                  ],
+                ),
               ),
+            ),
+
+          // Giant typographic horizontal tabs ("Все  Плейлисты  Альбомы  Артисты") — frames 00:00, 00:20
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _bigTab(0, 'Все', fg),
+                const SizedBox(width: 18),
+                _bigTab(1, 'Плейлисты', fg),
+                const SizedBox(width: 18),
+                _bigTab(2, 'Альбомы', fg),
+                const SizedBox(width: 18),
+                _bigTab(3, 'Артисты', fg),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Content grid
+          Expanded(
+            child: _tab == 3
+                ? _buildArtistsList(artists, fg, muted, card)
+                : _tab == 2
+                    ? _buildAlbumsGrid(albums, fg, muted, card)
+                    : _buildPlaylistsGrid(store, playlists, fg, muted, card),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildArtistsTab(NexoryStore store, Color fg, Color muted, Color card) {
-    final map = <String, ArtistSummary>{};
-    for (final a in store.subscribedArtists) {
-      map[a.name.toLowerCase()] = a;
-    }
-    for (final t in [...store.likes, ...store.recent]) {
-      final n = t.artist.split(',').first.trim();
-      if (n.isEmpty || n == '—') continue;
-      map.putIfAbsent(
-        n.toLowerCase(),
-        () => ArtistSummary(id: t.artistId ?? '', source: t.source, name: n, avatar: t.cover),
-      );
-    }
-    final q = _filterQuery.trim().toLowerCase();
-    final artists = map.values.where((a) => q.isEmpty || a.name.toLowerCase().contains(q)).toList();
+  Widget _circleTopBtn({required Color bg, required IconData icon, required Color fg, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Icon(icon, size: 21, color: fg),
+      ),
+    );
+  }
 
-    if (artists.isEmpty) {
-      return _buildEmptyDuck(fg, muted, title: 'Нет исполнителей', sub: 'Подпишись на любимых артистов или добавь треки в любимые');
-    }
+  Widget _bigTab(int idx, String label, Color fg) {
+    final active = _tab == idx;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _tab = idx);
+      },
+      child: AnimatedDefaultTextStyle(
+        duration: const Duration(milliseconds: 180),
+        style: TextStyle(
+          fontFamily: context.read<NexoryStore>().fontFamily,
+          fontSize: 25,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          color: active ? fg : fg.withValues(alpha: 0.28),
+        ),
+        child: Text(label),
+      ),
+    );
+  }
+
+  Widget _buildPlaylistsGrid(
+    NexoryStore store,
+    List<PlaylistModel> playlists,
+    Color fg,
+    Color muted,
+    Color card,
+  ) {
+    final likesModel = PlaylistModel(
+      id: '__likes__',
+      name: 'Любимые',
+      tracks: store.likes,
+      coverData: store.likes.isNotEmpty ? (store.likes.first.cover ?? '') : '',
+    );
+    final cachedModel = PlaylistModel(
+      id: '__cached__',
+      name: 'Скачанные',
+      tracks: const [],
+    );
+
+    final items = <Widget>[
+      _specialSquareCard(
+        title: 'Любимые',
+        subtitle: _pluralTracks(store.likes.length),
+        icon: 'heart-bold',
+        fg: fg,
+        muted: muted,
+        card: card,
+        onTap: () => _openPlaylistDetail(likesModel, isLikes: true),
+      ),
+      _specialSquareCard(
+        title: 'Скачанные',
+        subtitle: _pluralTracks(0),
+        icon: 'download-minimalistic-linear',
+        fg: fg,
+        muted: muted,
+        card: card,
+        onTap: () => _openPlaylistDetail(cachedModel),
+      ),
+      ...playlists.map((pl) {
+        final cover = pl.coverData.isNotEmpty
+            ? pl.coverData
+            : (pl.tracks.isNotEmpty ? (pl.tracks.first.cover ?? '') : '');
+        return _playlistSquareCard(
+          pl: pl,
+          cover: cover,
+          subtitle: _pluralTracks(pl.tracks.length),
+          fg: fg,
+          muted: muted,
+          card: card,
+          onTap: () => _openPlaylistDetail(pl),
+          onLongPress: () => _showPlaylistOptions(pl),
+        );
+      }),
+    ];
 
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 178),
-      itemCount: artists.length,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 175),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
+        crossAxisCount: 2,
+        mainAxisSpacing: 18,
         crossAxisSpacing: 14,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.78,
+        childAspectRatio: 0.77,
       ),
+      itemCount: items.length,
+      itemBuilder: (_, i) => items[i],
+    );
+  }
+
+  Widget _specialSquareCard({
+    required String title,
+    required String subtitle,
+    required String icon,
+    required Color fg,
+    required Color muted,
+    required Color card,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Container(
+              decoration: BoxDecoration(
+                color: card,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.bottomLeft,
+              padding: const EdgeInsets.all(16),
+              child: SolarIcon(icon, size: 28, color: fg),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(subtitle, style: TextStyle(color: muted, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+
+  Widget _playlistSquareCard({
+    required PlaylistModel pl,
+    required String cover,
+    required String subtitle,
+    required Color fg,
+    required Color muted,
+    required Color card,
+    required VoidCallback onTap,
+    required VoidCallback onLongPress,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      onLongPress: onLongPress,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: cover.isNotEmpty
+                ? NexoryCover(url: cover, borderRadius: BorderRadius.circular(20))
+                : Container(
+                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(20)),
+                    alignment: Alignment.bottomLeft,
+                    padding: const EdgeInsets.all(16),
+                    child: SolarIcon('music-library-2-linear', size: 28, color: muted),
+                  ),
+          ),
+          const SizedBox(height: 9),
+          Text(
+            pl.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 2),
+          Text(subtitle, style: TextStyle(color: muted, fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+
+  void _showPlaylistOptions(PlaylistModel pl) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF121215),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99))),
+            const SizedBox(height: 12),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined, color: Colors.white),
+              title: const Text('Переименовать', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(ctx);
+                final ctrl = TextEditingController(text: pl.name);
+                showDialog(
+                  context: context,
+                  builder: (dctx) => AlertDialog(
+                    backgroundColor: const Color(0xFF141418),
+                    title: const Text('Переименовать', style: TextStyle(color: Colors.white)),
+                    content: TextField(controller: ctrl, style: const TextStyle(color: Colors.white)),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Отмена')),
+                      TextButton(
+                        onPressed: () {
+                          context.read<NexoryStore>().renamePlaylist(pl.id, ctrl.text);
+                          Navigator.pop(dctx);
+                        },
+                        child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFF87171)),
+              title: const Text('Удалить плейлист', style: TextStyle(color: Color(0xFFF87171))),
+              onTap: () {
+                context.read<NexoryStore>().deletePlaylist(pl.id);
+                Navigator.pop(ctx);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAlbumsGrid(
+    List<MapEntry<String, List<Track>>> albums,
+    Color fg,
+    Color muted,
+    Color card,
+  ) {
+    if (albums.isEmpty) {
+      return Center(
+        child: Text('Нет сохранённых альбомов', style: TextStyle(color: muted, fontSize: 14)),
+      );
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 175),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 18,
+        crossAxisSpacing: 14,
+        childAspectRatio: 0.77,
+      ),
+      itemCount: albums.length,
       itemBuilder: (_, i) {
-        final a = artists[i];
+        final entry = albums[i];
+        final first = entry.value.first;
         return GestureDetector(
-          onTap: () => openArtistPage(context, id: a.id, name: a.name, source: a.source, avatar: a.avatar),
+          onTap: () => _openPlaylistDetail(
+            PlaylistModel(id: 'alb_$i', name: entry.key, tracks: entry.value, coverData: first.cover ?? ''),
+          ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AspectRatio(
                 aspectRatio: 1,
-                child: ClipOval(
-                  child: NexoryCover(url: a.avatar, borderRadius: BorderRadius.circular(999)),
-                ),
+                child: NexoryCover(url: first.cover, borderRadius: BorderRadius.circular(20)),
               ),
-              const SizedBox(height: 7),
-              Text(
-                a.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600),
-              ),
+              const SizedBox(height: 9),
+              Text(entry.key, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(first.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12.5)),
             ],
           ),
         );
@@ -357,525 +596,706 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _buildCollectionGrid(
-    NexoryStore store,
-    List<PlaylistModel> pls,
-    bool showLikes,
-    Color fg,
-    Color muted,
-    Color card,
-  ) {
-    final items = <Widget>[];
-    if (showLikes && (store.likes.isNotEmpty || _filterQuery.isEmpty)) {
-      items.add(_playlistCard(
-        title: 'Любимые треки',
-        subtitle: '${store.likes.length} треков',
-        covers: store.likes.map((t) => t.cover).whereType<String>().toSet().take(4).toList(),
-        isLikes: true,
-        fg: fg,
-        muted: muted,
-        card: card,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _openedLikes = true);
-        },
-      ));
+  Widget _buildArtistsList(List<ArtistSummary> artists, Color fg, Color muted, Color card) {
+    if (artists.isEmpty) {
+      return Center(
+        child: Text('Подпишитесь на артистов в поиске', style: TextStyle(color: muted, fontSize: 14)),
+      );
     }
-    for (final p in pls) {
-      final covers = [
-        if (p.coverData.isNotEmpty) p.coverData,
-        ...p.tracks.map((t) => t.cover).whereType<String>(),
-      ].toSet().take(4).toList();
-      items.add(_playlistCard(
-        title: p.name,
-        subtitle: '${p.tracks.length} треков',
-        covers: covers,
-        fg: fg,
-        muted: muted,
-        card: card,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _openedPlaylistId = p.id);
-        },
-        onLongPress: () {
-          HapticFeedback.mediumImpact();
-          showModalBottomSheet(
-            context: context,
-            backgroundColor: const Color(0xFF14151A),
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-            builder: (ctx) => SafeArea(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.edit_outlined, color: Colors.white),
-                    title: const Text('Переименовать', style: TextStyle(color: Colors.white)),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      _renamePlaylistDialog(p);
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    title: Text('Удалить «${p.name}»', style: const TextStyle(color: Colors.redAccent)),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      store.deletePlaylist(p.id);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ));
-    }
-
-    if (items.isEmpty) {
-      return _buildEmptyDuck(fg, muted);
-    }
-
-    return GridView.count(
-      crossAxisCount: 2,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 178),
-      crossAxisSpacing: 14,
-      mainAxisSpacing: 16,
-      childAspectRatio: 0.78,
-      children: items,
-    );
-  }
-
-  Widget _playlistCard({
-    required String title,
-    required String subtitle,
-    required List<String> covers,
-    bool isLikes = false,
-    required Color fg,
-    required Color muted,
-    required Color card,
-    required VoidCallback onTap,
-    VoidCallback? onLongPress,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 1,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: Container(
-                color: card,
-                child: isLikes && covers.isEmpty
-                    ? Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFFFF4D6D), Color(0xFF7C3AED)],
-                          ),
-                        ),
-                        child: const Center(child: Icon(Icons.favorite_rounded, color: Colors.white, size: 50)),
-                      )
-                    : covers.isEmpty
-                        ? Center(child: Icon(Icons.music_note_rounded, color: muted, size: 42))
-                        : covers.length < 4
-                            ? NexoryCover(url: covers.first, fit: BoxFit.cover)
-                            : GridView.count(
-                                crossAxisCount: 2,
-                                physics: const NeverScrollableScrollPhysics(),
-                                children: covers.take(4).map((c) => NexoryCover(url: c, fit: BoxFit.cover)).toList(),
-                              ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w700)),
-          Text(subtitle, maxLines: 1, style: TextStyle(color: muted, fontSize: 12)),
-        ],
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 175),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 18,
+        crossAxisSpacing: 14,
+        childAspectRatio: 0.80,
       ),
+      itemCount: artists.length,
+      itemBuilder: (_, i) {
+        final a = artists[i];
+        return GestureDetector(
+          onTap: () => openArtistPage(context, name: a.name, id: a.id, source: a.source, avatar: a.avatar),
+          child: Column(
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: NexoryCover(url: a.avatar, borderRadius: BorderRadius.circular(999)),
+              ),
+              const SizedBox(height: 9),
+              Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text('Артист', style: TextStyle(color: muted, fontSize: 12.5)),
+            ],
+          ),
+        );
+      },
     );
   }
+}
 
-  Widget _buildPlaylistDetail(NexoryStore store, NexoryPlayer player, Color fg, Color muted, Color card) {
-    final isLikes = _openedLikes;
-    PlaylistModel? pl;
-    if (!isLikes) {
-      final matches = store.playlists.where((p) => p.id == _openedPlaylistId).toList();
-      pl = matches.isNotEmpty ? matches.first : null;
-    }
-    final title = isLikes ? 'Любимые треки' : (pl?.name ?? 'Плейлист');
-    final tracks = isLikes ? store.likes : (pl?.tracks ?? const <Track>[]);
-    final heroCover = (pl?.coverData.isNotEmpty == true)
-        ? pl!.coverData
-        : (tracks.isNotEmpty ? tracks.first.cover : null);
+/// Authentic Dotify Mobile Playlist Detail Screen (frames 00:21, 00:23):
+/// Full-bleed hero cover behind status bar, smooth dark gradient fade, floating glass buttons,
+/// wide white "Слушать" pill + shuffle/download circles, clean track rows + iOS edge swipe-back.
+class _DotifyPlaylistDetailPage extends StatefulWidget {
+  final PlaylistModel playlist;
+  final bool isLikes;
+  const _DotifyPlaylistDetailPage({required this.playlist, this.isLikes = false});
 
-    return GestureDetector(
-      onHorizontalDragStart: (d) {
-        if (d.globalPosition.dx < 64) setState(() => _detailDragging = true);
-      },
-      onHorizontalDragUpdate: (d) {
-        if (_detailDragging) setState(() => _detailDragX = (_detailDragX + d.delta.dx).clamp(0.0, 260.0));
-      },
-      onHorizontalDragEnd: (d) {
-        if (!_detailDragging) return;
-        final v = d.primaryVelocity ?? 0;
-        if (_detailDragX > 80 || v > 500) {
-          HapticFeedback.lightImpact();
-          setState(() {
-            _openedLikes = false;
-            _openedPlaylistId = null;
-            _detailDragX = 0;
-            _detailDragging = false;
-          });
-        } else {
-          setState(() {
-            _detailDragX = 0;
-            _detailDragging = false;
-          });
-        }
-      },
-      child: AnimatedContainer(
-        duration: _detailDragging ? Duration.zero : const Duration(milliseconds: 220),
-        transform: Matrix4.translationValues(_detailDragX, 0, 0),
-        child: CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => setState(() {
-                            _openedLikes = false;
-                            _openedPlaylistId = null;
-                          }),
-                          icon: Icon(Icons.arrow_back_ios_new_rounded, color: fg, size: 20),
+  @override
+  State<_DotifyPlaylistDetailPage> createState() => _DotifyPlaylistDetailPageState();
+}
+
+class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
+  bool _searching = false;
+  String _filter = '';
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  String _fmtMs(int? ms) {
+    final sec = (ms ?? 0) ~/ 1000;
+    if (sec <= 0) return '';
+    final m = sec ~/ 60;
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final player = context.watch<NexoryPlayer>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final bg = store.bgColor;
+
+    final matched = store.playlists.where((p) => p.id == widget.playlist.id).toList();
+    final liveTracks = widget.isLikes
+        ? store.likes
+        : (matched.isNotEmpty ? matched.first.tracks : widget.playlist.tracks);
+
+    final q = _filter.trim().toLowerCase();
+    final tracks = q.isEmpty
+        ? liveTracks
+        : liveTracks.where((t) => t.title.toLowerCase().contains(q) || t.artist.toLowerCase().contains(q)).toList();
+
+    final heroCover = widget.playlist.coverData.isNotEmpty
+        ? widget.playlist.coverData
+        : (liveTracks.isNotEmpty ? (liveTracks.first.cover ?? '') : '');
+    final topPad = MediaQuery.of(context).padding.top;
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Stack(
+              children: [
+                // Full-bleed hero cover behind status bar with vertical fade to bg
+                SizedBox(
+                  height: 330 + topPad,
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (heroCover.isNotEmpty)
+                        NexoryCover(url: heroCover, fit: BoxFit.cover)
+                      else
+                        Container(color: store.cardColor),
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.42, 0.78, 1.0],
+                            colors: [
+                              Colors.black.withValues(alpha: 0.25),
+                              Colors.black.withValues(alpha: 0.15),
+                              bg.withValues(alpha: 0.85),
+                              bg,
+                            ],
+                          ),
                         ),
-                        const Spacer(),
-                        if (!isLikes && pl != null)
-                          IconButton(
-                            onPressed: () => _renamePlaylistDialog(pl!),
-                            icon: Icon(Icons.edit_outlined, color: muted, size: 20),
-                          ),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: isLikes && heroCover == null
-                                ? Container(
-                                    width: 84,
-                                    height: 84,
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(colors: [Color(0xFFFF4D6D), Color(0xFF7C3AED)]),
-                                    ),
-                                    child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 36),
-                                  )
-                                : NexoryCover(url: heroCover, width: 84, height: 84, borderRadius: BorderRadius.circular(18)),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: store.headingStyle(21)),
-                                const SizedBox(height: 4),
-                                Text('${tracks.length} треков', style: TextStyle(color: muted, fontSize: 13)),
-                              ],
-                            ),
-                          ),
-                        ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
+                    ],
+                  ),
+                ),
+
+                // Top floating circular glass controls (<  |  search, filter, more)
+                Positioned(
+                  top: topPad + 8,
+                  left: 14,
+                  right: 14,
+                  child: Row(
+                    children: [
+                      _glassCircleBtn(
+                        icon: Icons.chevron_left_rounded,
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      const Spacer(),
+                      _glassCircleBtn(
+                        icon: Icons.search_rounded,
+                        onTap: () => setState(() {
+                          _searching = !_searching;
+                          if (!_searching) {
+                            _ctrl.clear();
+                            _filter = '';
+                          }
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      _glassCircleBtn(
+                        icon: Icons.filter_alt_outlined,
+                        onTap: () {
+                          if (tracks.isNotEmpty) {
+                            player.playQueue(List<Track>.from(tracks)..shuffle(), contextLabel: widget.playlist.name);
+                          }
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _glassCircleBtn(
+                        icon: Icons.more_vert_rounded,
+                        onTap: () {
+                          if (tracks.isNotEmpty) {
+                            player.addToQueue(tracks);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Треки добавлены в очередь'), duration: Duration(seconds: 2)),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Title, track count & action buttons anchored at bottom of hero
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 6,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.playlist.name, style: store.headingStyle(26)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${liveTracks.length} треков',
+                        style: TextStyle(color: muted, fontSize: 13.5),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
                         children: [
                           Expanded(
                             child: SizedBox(
-                              height: 44,
+                              height: 48,
                               child: ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: fg,
-                                  foregroundColor: store.bgColor,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                                ),
-                                onPressed: tracks.isEmpty
-                                    ? null
-                                    : () => player.playQueue(tracks, startIndex: 0, contextLabel: title),
-                                icon: SolarIcon('play-bold', size: 17, color: store.bgColor),
-                                label: const Text('Слушать', style: TextStyle(fontWeight: FontWeight.w700)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: SizedBox(
-                              height: 44,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: fg,
-                                  side: BorderSide(color: fg.withValues(alpha: 0.18)),
+                                  foregroundColor: store.isLight ? Colors.white : Colors.black,
+                                  elevation: 0,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                                 ),
                                 onPressed: tracks.isEmpty
                                     ? null
                                     : () {
-                                        final shuffled = List<Track>.from(tracks)..shuffle(math.Random());
-                                        player.playQueue(shuffled, startIndex: 0, contextLabel: title);
+                                        HapticFeedback.mediumImpact();
+                                        player.playQueue(tracks, contextLabel: widget.playlist.name);
                                       },
-                                icon: SolarIcon('shuffle-linear', size: 17, color: fg),
-                                label: const Text('Перемешать', style: TextStyle(fontWeight: FontWeight.w600)),
+                                icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                                label: const Text('Слушать', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
                               ),
                             ),
                           ),
+                          const SizedBox(width: 10),
+                          _actionCircleBtn(
+                            bg: store.cardColor,
+                            fg: fg,
+                            icon: 'shuffle-linear',
+                            onTap: () {
+                              if (tracks.isEmpty) return;
+                              HapticFeedback.lightImpact();
+                              final sh = List<Track>.from(tracks)..shuffle();
+                              player.playQueue(sh, contextLabel: widget.playlist.name);
+                            },
+                          ),
+                          const SizedBox(width: 10),
+                          _actionCircleBtn(
+                            bg: store.cardColor,
+                            fg: fg,
+                            icon: 'download-minimalistic-linear',
+                            onTap: () {
+                              if (tracks.isEmpty) return;
+                              player.addToQueue(tracks);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Добавлено в очередь'), duration: Duration(seconds: 2)),
+                              );
+                            },
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-            if (tracks.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _buildEmptyDuck(fg, muted, title: 'Пока пусто', sub: 'Добавляй треки из поиска или Моей волны'),
-              )
-            else
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (ctx, i) {
-                    final tr = tracks[i];
-                    final active = player.currentTrack?.key == tr.key;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
-                      leading: NexoryCover(url: tr.cover, width: 46, height: 46, borderRadius: BorderRadius.circular(11)),
-                      title: Text(
-                        tr.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: active ? const Color(0xFF1ED760) : fg,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14.5,
-                        ),
-                      ),
-                      subtitle: Text(tr.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12.5)),
-                      trailing: IconButton(
-                        icon: Icon(Icons.more_horiz_rounded, color: muted),
-                        onPressed: () => showTrackContextMenu(context, tr),
-                      ),
-                      onTap: () => player.playQueue(tracks, startIndex: i, contextLabel: title),
-                    );
-                  },
-                  childCount: tracks.length,
-                ),
-              ),
-            const SliverPadding(padding: EdgeInsets.only(bottom: 175)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImportTab(NexoryStore store, Color fg, Color muted, Color card) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 178),
-      children: [
-        Row(
-          children: [
-            Expanded(child: _modeBtn(0, 'По ссылке', fg, card)),
-            const SizedBox(width: 8),
-            Expanded(child: _modeBtn(1, 'Списком текста', fg, card)),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: card,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: fg.withValues(alpha: 0.07)),
           ),
-          child: _importMode == 0
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Импорт плейлиста по ссылке', style: store.headingStyle(16)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Поддерживаются Яндекс Музыка, YouTube Music (без ключей!), Spotify, Deezer, SoundCloud и VK.',
-                      style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _urlCtrl,
-                      style: TextStyle(color: fg, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'https://music.youtube.com/playlist?list=... или Яндекс / Spotify',
-                        hintStyle: TextStyle(color: muted, fontSize: 13),
-                        filled: true,
-                        fillColor: fg.withValues(alpha: 0.05),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: fg,
-                          foregroundColor: store.bgColor,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _importing ? null : _doImportUrl,
-                        child: _importing
-                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: store.bgColor))
-                            : const Text('Импортировать', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Импорт списком треков', style: store.headingStyle(16)),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Вставь треки построчно (Исполнитель - Название) — Nexory сам найдёт их и соберёт плейлист.',
-                      style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _textNameCtrl,
-                      style: TextStyle(color: fg, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Название плейлиста',
-                        hintStyle: TextStyle(color: muted, fontSize: 13),
-                        filled: true,
-                        fillColor: fg.withValues(alpha: 0.05),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _textListCtrl,
-                      maxLines: 6,
-                      style: TextStyle(color: fg, fontSize: 13.5),
-                      decoration: InputDecoration(
-                        hintText: 'Пошлая Молли - Нон стоп\nThe Weeknd - Blinding Lights\n...',
-                        hintStyle: TextStyle(color: muted, fontSize: 13),
-                        filled: true,
-                        fillColor: fg.withValues(alpha: 0.05),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: fg,
-                          foregroundColor: store.bgColor,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        onPressed: _importing ? null : _doImportText,
-                        child: _importing
-                            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: store.bgColor))
-                            : const Text('Найти и создать плейлист', style: TextStyle(fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ],
+          if (_searching)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: TextField(
+                  controller: _ctrl,
+                  autofocus: true,
+                  style: TextStyle(color: fg, fontSize: 14.5),
+                  decoration: InputDecoration(
+                    hintText: 'Фильтр треков...',
+                    hintStyle: TextStyle(color: muted),
+                    filled: true,
+                    fillColor: store.cardColor,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none),
+                  ),
+                  onChanged: (v) => setState(() => _filter = v),
                 ),
-        ),
-        if (_importStatus != null) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: (_importOk ? const Color(0xFF1ED760) : Colors.redAccent).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
+              ),
             ),
-            child: Text(
-              _importStatus!,
-              style: TextStyle(color: _importOk ? const Color(0xFF4ADE80) : Colors.redAccent, fontSize: 13),
-            ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+            sliver: tracks.isEmpty
+                ? SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 40),
+                      child: Center(child: Text('Список пока пуст', style: TextStyle(color: muted))),
+                    ),
+                  )
+                : SliverList.builder(
+                    itemCount: tracks.length,
+                    itemBuilder: (_, i) {
+                      final tr = tracks[i];
+                      final isCur = player.currentTrack?.key == tr.key;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          player.playQueue(tracks, startIndex: i, contextLabel: widget.playlist.name);
+                        },
+                        onLongPress: () => showTrackContextMenu(context, tr),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Row(
+                            children: [
+                              NexoryCover(
+                                url: tr.cover,
+                                width: 48,
+                                height: 48,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tr.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: isCur ? store.accentColor : fg,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      tr.artist,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: muted, fontSize: 12.5),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if ((tr.durationMs ?? 0) > 0) ...[
+                                const SizedBox(width: 8),
+                                Text(_fmtMs(tr.durationMs), style: TextStyle(color: muted, fontSize: 12.5)),
+                              ],
+                              IconButton(
+                                onPressed: () => showTrackContextMenu(context, tr),
+                                icon: Icon(Icons.more_vert_rounded, size: 19, color: muted),
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
-      ],
+      ),
     );
   }
 
-  Widget _modeBtn(int idx, String label, Color fg, Color card) {
-    final active = _importMode == idx;
-    final onFg = fg == Colors.white ? Colors.black : Colors.white;
+  Widget _glassCircleBtn({required IconData icon, required VoidCallback onTap}) {
     return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _importMode = idx);
-      },
+      onTap: onTap,
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: Container(
+            width: 40,
+            height: 40,
+            color: Colors.black.withValues(alpha: 0.34),
+            child: Icon(icon, color: Colors.white, size: 22),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _actionCircleBtn({
+    required Color bg,
+    required Color fg,
+    required String icon,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? fg : card,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(label, style: TextStyle(color: active ? onFg : fg, fontSize: 13, fontWeight: FontWeight.w700)),
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+        child: Center(child: SolarIcon(icon, size: 20, color: fg)),
       ),
     );
   }
+}
 
-  Widget _tabPill(int idx, String label, Color fg, Color card) {
-    final active = _tab == idx;
-    final onFg = fg == Colors.white ? Colors.black : Colors.white;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        setState(() => _tab = idx);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 15),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? fg : card,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: fg.withValues(alpha: active ? 0.0 : 0.07)),
-        ),
-        child: Text(label, style: TextStyle(color: active ? onFg : fg, fontSize: 13, fontWeight: FontWeight.w700)),
-      ),
-    );
+/// Authentic Dotify Mobile Import / Transfer Screen (frames 00:26, 00:28):
+/// Circular ring of platform icons, pill link input, "Нет ссылки?" 2 cards ("Из файла", "Списком"),
+/// full-width "Перенести" & "Назад" buttons.
+class _DotifyImportScreen extends StatefulWidget {
+  const _DotifyImportScreen();
+
+  @override
+  State<_DotifyImportScreen> createState() => _DotifyImportScreenState();
+}
+
+class _DotifyImportScreenState extends State<_DotifyImportScreen> {
+  final TextEditingController _linkCtrl = TextEditingController();
+  bool _importing = false;
+  String? _status;
+
+  @override
+  void dispose() {
+    _linkCtrl.dispose();
+    super.dispose();
   }
 
-  Widget _buildEmptyDuck(Color fg, Color muted, {String title = 'Медиатека пуста', String sub = 'Лайкай треки или импортируй плейлист по ссылке'}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 120, left: 28, right: 28),
+  Future<void> _doImportLink() async {
+    final link = _linkCtrl.text.trim();
+    if (link.isEmpty || _importing) return;
+    setState(() {
+      _importing = true;
+      _status = 'Загружаю треки...';
+    });
+    final api = context.read<NexoryApi>();
+    final store = context.read<NexoryStore>();
+    try {
+      final res = await api.importByLink(link);
+      if (res.tracks.isEmpty) {
+        setState(() => _status = 'Не удалось найти треки по этой ссылке');
+      } else {
+        store.addPlaylist(res.name, tracks: res.tracks, coverData: res.coverData);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Импортировано: ${res.name} (${res.tracks.length} треков)')),
+          );
+          Navigator.of(context).pop();
+        }
+      }
+    } catch (e) {
+      setState(() => _status = 'Ошибка импорта: $e');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  void _openTextListSheet() {
+    final nameCtrl = TextEditingController(text: 'Импорт списком');
+    final listCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF121215),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(ctx).viewInsets.bottom + 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 112,
-              height: 112,
-              child: Lottie.asset('assets/dotify/duck.json', repeat: true, errorBuilder: (_, __, ___) => Icon(Icons.music_off_rounded, size: 54, color: muted)),
+            Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)))),
+            const SizedBox(height: 14),
+            const Text('Импорт списком', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nameCtrl,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                hintText: 'Название плейлиста',
+                hintStyle: const TextStyle(color: Colors.white38),
+                filled: true,
+                fillColor: const Color(0xFF1C1C22),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
             ),
             const SizedBox(height: 10),
-            Text(title, style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            Text(sub, textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 13)),
+            TextField(
+              controller: listCtrl,
+              maxLines: 6,
+              style: const TextStyle(color: Colors.white, fontSize: 13.5),
+              decoration: InputDecoration(
+                hintText: 'Исполнитель - Название трека\nПо одному треку на строку',
+                hintStyle: const TextStyle(color: Colors.white38),
+                filled: true,
+                fillColor: const Color(0xFF1C1C22),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () async {
+                  final raw = listCtrl.text.trim();
+                  if (raw.isEmpty) return;
+                  Navigator.pop(ctx);
+                  setState(() {
+                    _importing = true;
+                    _status = 'Ищу треки из списка...';
+                  });
+                  try {
+                    final pl = await context.read<NexoryApi>().importFromTextList(raw, name: nameCtrl.text.trim());
+                    if (pl.tracks.isNotEmpty) {
+                      context.read<NexoryStore>().addPlaylist(pl.name, tracks: pl.tracks, coverData: pl.coverData);
+                      if (mounted) Navigator.of(context).pop();
+                    } else {
+                      setState(() => _status = 'Ни одного трека не найдено');
+                    }
+                  } finally {
+                    if (mounted) setState(() => _importing = false);
+                  }
+                },
+                child: const Text('Перенести список', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = context.watch<NexoryStore>();
+    final fg = store.textColor;
+    final muted = store.subTextColor;
+    final card = store.cardColor;
+
+    final orbitItems = <Widget>[
+      const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
+      Image.asset('assets/images/source-vk.png', width: 26, height: 26),
+      SvgPicture.asset('assets/images/source-spotify.svg', width: 26, height: 26),
+      const Icon(Icons.apple_rounded, color: Colors.white, size: 28),
+      SvgPicture.asset('assets/images/source-deezer.svg', width: 26, height: 26),
+      Image.asset('assets/images/source-yandex-music.png', width: 26, height: 26),
+      Image.asset('assets/images/source-soundcloud.png', width: 26, height: 26),
+    ];
+
+    return Scaffold(
+      backgroundColor: store.bgColor,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+          child: Column(
+            children: [
+              const Spacer(),
+              // Circular orbit of 7 platform icons around center emblem (frame 00:26)
+              SizedBox(
+                width: 260,
+                height: 260,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Image.asset('assets/images/nexory-icon.png', width: 76, height: 76),
+                    ),
+                    for (int i = 0; i < orbitItems.length; i++)
+                      Transform.translate(
+                        offset: Offset(
+                          math.cos((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 108,
+                          math.sin((i * 2 * math.pi / orbitItems.length) - math.pi / 2) * 108,
+                        ),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: card,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(child: orbitItems[i]),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              // Pill link input
+              Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: card,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.link_rounded, size: 20, color: muted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _linkCtrl,
+                        style: TextStyle(color: fg, fontSize: 14.5),
+                        decoration: InputDecoration(
+                          hintText: 'Ссылка на плейлист, любимое...',
+                          hintStyle: TextStyle(color: muted, fontSize: 14),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                        onSubmitted: (_) => _doImportLink(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_status != null) ...[
+                const SizedBox(height: 10),
+                Text(_status!, style: TextStyle(color: muted, fontSize: 12.5)),
+              ],
+              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Нет ссылки?', style: TextStyle(color: muted, fontSize: 13)),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _altImportCard(
+                      icon: Icons.description_outlined,
+                      title: 'Из файла',
+                      subtitle: 'TXT или CSV',
+                      card: card,
+                      fg: fg,
+                      muted: muted,
+                      onTap: _openTextListSheet,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _altImportCard(
+                      icon: Icons.format_list_bulleted_rounded,
+                      title: 'Списком',
+                      subtitle: 'Исполнитель — ...',
+                      card: card,
+                      fg: fg,
+                      muted: muted,
+                      onTap: _openTextListSheet,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: fg.withValues(alpha: _importing ? 0.45 : 0.92),
+                    foregroundColor: store.isLight ? Colors.white : Colors.black,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: _importing ? null : _doImportLink,
+                  child: _importing
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Перенести', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: card,
+                    foregroundColor: fg,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Назад', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _altImportCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color card,
+    required Color fg,
+    required Color muted,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: muted),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5)),
+                ],
+              ),
+            ),
           ],
         ),
       ),

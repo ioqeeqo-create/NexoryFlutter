@@ -11,6 +11,10 @@ import '../widgets/nexory_cover.dart';
 import '../widgets/solar_icon.dart';
 import '../widgets/track_sheets.dart';
 
+/// Authentic Dotify Mobile Search Screen (frames 00:30, 00:31, 00:33, 00:35):
+/// Top search pill + circular colored platform picker button opening bottom sheet,
+/// compact filter pills ("Всё", "Треки", "Альбомы", "Артисты", "Плейлисты", "По тексту"),
+/// "Недавнее / Очистить" rows, and subtle skeleton empty state.
 class SearchScreen extends StatefulWidget {
   final ValueChanged<Track> onAddTrackToPlaylist;
   const SearchScreen({super.key, required this.onAddTrackToPlaylist});
@@ -20,13 +24,21 @@ class SearchScreen extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final _ctrl = TextEditingController();
+  final TextEditingController _ctrl = TextEditingController();
   Timer? _debounce;
-  String _source = 'all'; // all | yandex | spotify | deezer | soundcloud | vk
-  String _type = 'all'; // all | tracks | artists | albums | playlists | lyrics
-  SearchBundle _bundle = const SearchBundle();
+  String _source = 'all'; // 'all' | 'yandex' | 'spotify' | 'deezer' | 'soundcloud' | 'vk'
+  String _filter = 'all'; // 'all' | 'tracks' | 'albums' | 'artists' | 'playlists' | 'lyrics'
   bool _loading = false;
-  String? _error;
+  SearchBundle _bundle = const SearchBundle();
+  List<Track> _lyricTracks = [];
+  String _lastQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final def = context.read<NexoryStore>().defaultPlatform;
+    if (def != 'auto') _source = def;
+  }
 
   @override
   void dispose() {
@@ -35,299 +47,270 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  void _onTextChanged(String val) {
-    setState(() {});
+  void _onChanged(String val) {
     _debounce?.cancel();
-    if (val.trim().isEmpty) {
+    final q = val.trim();
+    if (q.isEmpty) {
       setState(() {
+        _lastQuery = '';
         _bundle = const SearchBundle();
-        _error = null;
+        _lyricTracks = [];
+        _loading = false;
       });
       return;
     }
-    _debounce = Timer(const Duration(milliseconds: 420), () => _doSearch(saveHistory: false));
+    _debounce = Timer(const Duration(milliseconds: 360), () => _runSearch(q));
   }
 
-  Future<void> _doSearch({bool saveHistory = true}) async {
-    final q = _ctrl.text.trim();
+  Future<void> _runSearch(String query) async {
+    final q = query.trim();
     if (q.isEmpty) return;
-    if (saveHistory) {
-      FocusScope.of(context).unfocus();
-      context.read<NexoryStore>().addSearchQuery(q);
-    }
     setState(() {
       _loading = true;
-      _error = null;
+      _lastQuery = q;
     });
+    final api = context.read<NexoryApi>();
+    context.read<NexoryStore>().addSearchQuery(q);
     try {
-      final api = context.read<NexoryApi>();
-      final res = _type == 'lyrics'
-          ? await api.searchByLyrics(q)
-          : await api.searchRich(q, _source);
-      if (mounted) setState(() => _bundle = res);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      if (_filter == 'lyrics') {
+        final res = await api.searchByLyrics(q);
+        if (mounted && _lastQuery == q) {
+          setState(() => _lyricTracks = res.tracks);
+        }
+      } else {
+        final res = await api.searchRich(q, _source);
+        if (mounted && _lastQuery == q) {
+          setState(() => _bundle = res);
+        }
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && _lastQuery == q) {
+        setState(() => _loading = false);
+      }
     }
+  }
+
+  Color _sourceCircleBg(String id) {
+    switch (id) {
+      case 'yandex':
+        return const Color(0xFFFED42B);
+      case 'spotify':
+        return const Color(0xFF1ED760);
+      case 'deezer':
+        return const Color(0xFFA238FF);
+      case 'soundcloud':
+        return const Color(0xFFFF5500);
+      case 'vk':
+        return const Color(0xFF0077FF);
+      default:
+        return const Color(0xFF23232A);
+    }
+  }
+
+  Widget _sourceIconWidget(String id, {double size = 22}) {
+    switch (id) {
+      case 'yandex':
+        return Image.asset('assets/images/source-yandex-music.png', width: size, height: size);
+      case 'spotify':
+        return SvgPicture.asset('assets/images/source-spotify.svg', width: size, height: size);
+      case 'deezer':
+        return SvgPicture.asset('assets/images/source-deezer.svg', width: size, height: size);
+      case 'soundcloud':
+        return Image.asset('assets/images/source-soundcloud.png', width: size, height: size);
+      case 'vk':
+        return Image.asset('assets/images/source-vk.png', width: size, height: size);
+      default:
+        return const Icon(Icons.public_rounded, color: Colors.white, size: 21);
+    }
+  }
+
+  void _openPlatformPicker() {
+    HapticFeedback.selectionClick();
+    const platforms = [
+      ('all', 'Все площадки'),
+      ('soundcloud', 'SoundCloud'),
+      ('spotify', 'Spotify'),
+      ('deezer', 'Deezer'),
+      ('yandex', 'Yandex'),
+      ('vk', 'VK'),
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFF121215),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
+              ),
+              const SizedBox(height: 12),
+              for (final p in platforms)
+                InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.pop(ctx);
+                    setState(() => _source = p.$1);
+                    if (_ctrl.text.trim().isNotEmpty) _runSearch(_ctrl.text);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
+                    child: Row(
+                      children: [
+                        SizedBox(width: 28, height: 28, child: Center(child: _sourceIconWidget(p.$1, size: 24))),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            p.$2,
+                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        if (_source == p.$1)
+                          const Icon(Icons.check_rounded, color: Colors.white, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NexoryStore>();
-    final player = context.watch<NexoryPlayer>();
     final fg = store.textColor;
     final muted = store.subTextColor;
     final card = store.cardColor;
-    final hasQuery = _ctrl.text.trim().isNotEmpty;
+    final isLight = store.isLight;
+    final pillBg = isLight ? Colors.black.withValues(alpha: 0.06) : const Color(0xFF141418);
+
+    const filterItems = [
+      ('all', 'Всё'),
+      ('tracks', 'Треки'),
+      ('albums', 'Альбомы'),
+      ('artists', 'Артисты'),
+      ('playlists', 'Плейлисты'),
+      ('lyrics', 'По тексту'),
+    ];
 
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
+          // Top search pill + circular platform picker button (frames 00:30, 00:35)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Row(
               children: [
-                Text('Поиск', style: store.headingStyle(26)),
-                const SizedBox(height: 10),
-                Container(
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: card,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: fg.withValues(alpha: 0.08)),
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: 14),
-                      SolarIcon('magnifer-linear', size: 20, color: muted),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _ctrl,
-                          style: TextStyle(color: fg, fontSize: 15),
-                          textInputAction: TextInputAction.search,
-                          onChanged: _onTextChanged,
-                          onSubmitted: (_) => _doSearch(saveHistory: true),
-                          decoration: InputDecoration(
-                            hintText: _type == 'lyrics' ? 'Введи строчку из песни...' : 'Что включить?',
-                            hintStyle: TextStyle(color: muted),
-                            border: InputBorder.none,
-                            isDense: true,
+                Expanded(
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: pillBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      children: [
+                        SolarIcon('magnifer-linear', size: 20, color: muted),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _ctrl,
+                            style: TextStyle(color: fg, fontSize: 15),
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              hintText: _filter == 'lyrics' ? 'Строка из песни...' : 'Поиск',
+                              hintStyle: TextStyle(color: muted, fontSize: 15),
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                            onChanged: _onChanged,
+                            onSubmitted: _runSearch,
                           ),
                         ),
-                      ),
-                      if (hasQuery)
-                        IconButton(
-                          onPressed: () {
-                            _ctrl.clear();
-                            setState(() {
-                              _bundle = const SearchBundle();
-                              _error = null;
-                            });
-                          },
-                          icon: Icon(Icons.close_rounded, color: muted, size: 20),
-                        ),
-                    ],
+                        if (_ctrl.text.isNotEmpty)
+                          GestureDetector(
+                            onTap: () {
+                              _ctrl.clear();
+                              _onChanged('');
+                            },
+                            child: Icon(Icons.close_rounded, size: 19, color: muted),
+                          )
+                        else
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _filter = _filter == 'lyrics' ? 'all' : 'lyrics');
+                            },
+                            child: Icon(
+                              Icons.lyrics_outlined,
+                              size: 19,
+                              color: _filter == 'lyrics' ? fg : muted,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10),
-
-                // Platform Switcher (All / Yandex / Spotify / Deezer / SoundCloud / VK)
-                SizedBox(
-                  height: 36,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _sourceChip('all', 'Все', null, fg, card),
-                      const SizedBox(width: 7),
-                      _sourceChip('yandex', 'Яндекс', 'assets/images/source-yandex-music.png', fg, card),
-                      const SizedBox(width: 7),
-                      _sourceChip('spotify', 'Spotify', 'assets/images/source-spotify.svg', fg, card),
-                      const SizedBox(width: 7),
-                      _sourceChip('deezer', 'Deezer', 'assets/images/source-deezer.svg', fg, card),
-                      const SizedBox(width: 7),
-                      _sourceChip('soundcloud', 'SoundCloud', 'assets/images/source-soundcloud.png', fg, card),
-                      const SizedBox(width: 7),
-                      _sourceChip('vk', 'VK', 'assets/images/source-vk.png', fg, card),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Result Type Pills (All / Tracks / Artists / Albums / Playlists / Lyrics)
-                SizedBox(
-                  height: 32,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _typePill('all', 'Все', fg, muted, card),
-                      const SizedBox(width: 6),
-                      _typePill('tracks', 'Треки', fg, muted, card),
-                      const SizedBox(width: 6),
-                      _typePill('artists', 'Исполнители', fg, muted, card),
-                      const SizedBox(width: 6),
-                      _typePill('albums', 'Альбомы', fg, muted, card),
-                      const SizedBox(width: 6),
-                      _typePill('playlists', 'Плейлисты', fg, muted, card),
-                      const SizedBox(width: 6),
-                      _typePill('lyrics', 'По тексту', fg, muted, card),
-                    ],
+                const SizedBox(width: 10),
+                GestureDetector(
+                  onTap: _openPlatformPicker,
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: _sourceCircleBg(_source).withValues(alpha: _source == 'all' ? 1.0 : 0.22),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(child: _sourceIconWidget(_source, size: 24)),
                   ),
                 ),
               ],
             ),
           ),
 
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(_error!, style: const TextStyle(color: Colors.redAccent), textAlign: TextAlign.center),
-                        ),
-                      )
-                    : !hasQuery
-                        ? _buildHistoryEmpty(store, fg, muted, card)
-                        : _bundle.isEmpty
-                            ? Center(child: Text('Ничего не найдено', style: TextStyle(color: muted, fontSize: 15)))
-                            : _buildResults(context, player, fg, muted, card),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHistoryEmpty(NexoryStore store, Color fg, Color muted, Color card) {
-    if (store.searchHistory.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SolarIcon('magnifer-linear', size: 46, color: muted.withValues(alpha: 0.45)),
-              const SizedBox(height: 12),
-              Text('Найди любимую музыку', style: store.headingStyle(17)),
-              const SizedBox(height: 6),
-              Text(
-                'Ищи сразу по всем площадкам или переключись на «По тексту», чтобы найти песню по строчке',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted, fontSize: 13, height: 1.45),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 175),
-      children: [
-        Row(
-          children: [
-            Text('Недавние запросы', style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w600)),
-            const Spacer(),
-            TextButton(
-              onPressed: store.clearSearchHistory,
-              child: Text('Очистить', style: TextStyle(color: muted, fontSize: 12.5)),
-            ),
-          ],
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: store.searchHistory.map((h) {
-            return GestureDetector(
-              onTap: () {
-                _ctrl.text = h;
-                _doSearch(saveHistory: true);
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: fg.withValues(alpha: 0.08)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.history_rounded, size: 15, color: muted),
-                    const SizedBox(width: 6),
-                    Text(h, style: TextStyle(color: fg, fontSize: 13, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResults(BuildContext context, NexoryPlayer player, Color fg, Color muted, Color card) {
-    final store = context.read<NexoryStore>();
-    final showArtists = (_type == 'all' || _type == 'artists') && _bundle.artists.isNotEmpty;
-    final showTracks = (_type == 'all' || _type == 'tracks' || _type == 'lyrics') && _bundle.tracks.isNotEmpty;
-    final showAlbums = (_type == 'all' || _type == 'albums') && _bundle.albums.isNotEmpty;
-    final showPlaylists = (_type == 'all' || _type == 'playlists') && _bundle.playlists.isNotEmpty;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 178),
-      children: [
-        if (showArtists) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Исполнители', style: store.headingStyle(16)),
-          ),
+          // Filter pills ("Всё", "Треки", "Альбомы", "Артисты", "Плейлисты", "По тексту") — frame 00:30
           SizedBox(
-            height: 146,
+            height: 36,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: _bundle.artists.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: filterItems.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
-                final a = _bundle.artists[i];
+                final item = filterItems[i];
+                final active = _filter == item.$1;
                 return GestureDetector(
-                  onTap: () => openArtistPage(context, id: a.id, name: a.name, source: a.source, avatar: a.avatar),
-                  child: SizedBox(
-                    width: 98,
-                    child: Column(
-                      children: [
-                        Stack(
-                          children: [
-                            ClipOval(
-                              child: NexoryCover(url: a.avatar, width: 92, height: 92, borderRadius: BorderRadius.circular(999)),
-                            ),
-                            Positioned(
-                              right: 2,
-                              bottom: 2,
-                              child: Container(
-                                width: 12,
-                                height: 12,
-                                decoration: BoxDecoration(
-                                  color: Track(id: '', source: a.source, title: '', artist: '').sourceColor,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: store.bgColor, width: 2),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          a.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ],
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _filter = item.$1);
+                    if (_ctrl.text.trim().isNotEmpty) _runSearch(_ctrl.text);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: active ? fg : pillBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      item.$2,
+                      style: TextStyle(
+                        color: active ? (isLight ? Colors.white : Colors.black) : muted,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 );
@@ -335,123 +318,153 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
           ),
           const SizedBox(height: 10),
-        ],
 
-        if (showTracks) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(_type == 'lyrics' ? 'Совпадения по тексту' : 'Треки', style: store.headingStyle(16)),
+          // Body
+          Expanded(
+            child: _loading
+                ? Center(child: CircularProgressIndicator(color: fg, strokeWidth: 2))
+                : _lastQuery.isEmpty
+                    ? _buildIdleView(store, fg, muted, card)
+                    : _buildResults(store, fg, muted, card),
           ),
-          ...List.generate(_bundle.tracks.length, (i) {
-            final tr = _bundle.tracks[i];
-            final active = player.currentTrack?.key == tr.key;
-            return ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-              leading: NexoryCover(url: tr.cover, width: 48, height: 48, borderRadius: BorderRadius.circular(11)),
-              title: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      tr.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: active ? const Color(0xFF1ED760) : fg,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14.5,
-                      ),
-                    ),
-                  ),
-                  if (tr.explicit)
-                    Container(
-                      margin: const EdgeInsets.only(left: 5),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(color: fg.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(4)),
-                      child: Text('E', style: TextStyle(color: muted, fontSize: 9.5, fontWeight: FontWeight.w800)),
-                    ),
-                  if (tr.censored || tr.unavailable)
-                    Container(
-                      margin: const EdgeInsets.only(left: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(color: Colors.orangeAccent.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(4)),
-                      child: const Text('!', style: TextStyle(color: Colors.orangeAccent, fontSize: 9.5, fontWeight: FontWeight.w800)),
-                    ),
-                ],
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          tr.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: muted, fontSize: 12.5),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: tr.sourceColor.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          tr.sourceBadge,
-                          style: TextStyle(color: tr.sourceColor, fontSize: 9.5, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (tr.lyricSnippet != null && tr.lyricSnippet!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        tr.lyricSnippet!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF93C5FD), fontSize: 11.5, fontStyle: FontStyle.italic),
-                      ),
-                    ),
-                ],
-              ),
-              trailing: IconButton(
-                icon: Icon(Icons.more_horiz_rounded, color: muted),
-                onPressed: () => showTrackContextMenu(context, tr),
-              ),
-              onTap: () => player.playQueue(_bundle.tracks, startIndex: i, contextLabel: 'Поиск'),
-              onLongPress: () => showTrackContextMenu(context, tr),
-            );
-          }),
         ],
+      ),
+    );
+  }
 
-        if (showAlbums) ...[
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Альбомы', style: store.headingStyle(16)),
+  Widget _buildIdleView(NexoryStore store, Color fg, Color muted, Color card) {
+    if (store.searchHistory.isNotEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 170),
+        children: [
+          Row(
+            children: [
+              Text('Недавнее', style: TextStyle(color: fg, fontSize: 14, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              GestureDetector(
+                onTap: () => store.clearSearchHistory(),
+                child: Text('Очистить', style: TextStyle(color: muted, fontSize: 13.5)),
+              ),
+            ],
           ),
-          SizedBox(
-            height: 196,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _bundle.albums.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) {
-                final al = _bundle.albums[i];
-                return GestureDetector(
-                  onTap: () => openAlbumBySummary(context, al),
-                  child: SizedBox(
-                    width: 140,
-                    child: Column(
+          const SizedBox(height: 8),
+          for (final q in store.searchHistory)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                _ctrl.text = q;
+                _runSearch(q);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Row(
+                  children: [
+                    SolarIcon('history-linear', size: 19, color: muted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(q, style: TextStyle(color: fg, fontSize: 15)),
+                    ),
+                    GestureDetector(
+                      onTap: () => store.removeSearchQuery(q),
+                      child: Icon(Icons.close_rounded, size: 18, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    // Subtle Dotify skeleton empty state (frame 00:35)
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 160),
+      child: Column(
+        children: [
+          for (int i = 0; i < 4; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Opacity(
+                opacity: 0.45 - i * 0.08,
+                child: Row(
+                  children: [
+                    Container(width: 48, height: 48, decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(10))),
+                    const SizedBox(width: 12),
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        NexoryCover(url: al.cover, width: 140, height: 140, borderRadius: BorderRadius.circular(16)),
-                        const SizedBox(height: 7),
-                        Text(al.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 13)),
-                        Text(al.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5)),
+                        Container(width: 140 - i * 14, height: 12, decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(6))),
+                        const SizedBox(height: 6),
+                        Container(width: 90, height: 10, decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(5))),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 18),
+          Text('Найдите музыку', style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(
+            'Треки, артисты, альбомы, плейлисты и тексты',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResults(NexoryStore store, Color fg, Color muted, Color card) {
+    final player = context.read<NexoryPlayer>();
+    final api = context.read<NexoryApi>();
+
+    if (_filter == 'lyrics') {
+      if (_lyricTracks.isEmpty) {
+        return Center(child: Text('По тексту ничего не найдено', style: TextStyle(color: muted)));
+      }
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 175),
+        itemCount: _lyricTracks.length,
+        itemBuilder: (_, i) => _trackRow(_lyricTracks[i], _lyricTracks, i, fg, muted, store, player),
+      );
+    }
+
+    final showArtists = (_filter == 'all' || _filter == 'artists') && _bundle.artists.isNotEmpty;
+    final showTracks = (_filter == 'all' || _filter == 'tracks') && _bundle.tracks.isNotEmpty;
+    final showAlbums = (_filter == 'all' || _filter == 'albums') && _bundle.albums.isNotEmpty;
+    final showPlaylists = (_filter == 'all' || _filter == 'playlists') && _bundle.playlists.isNotEmpty;
+
+    if (!showArtists && !showTracks && !showAlbums && !showPlaylists) {
+      return Center(child: Text('Ничего не найдено', style: TextStyle(color: muted)));
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 175),
+      children: [
+        if (showArtists) ...[
+          if (_filter == 'all')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('Артисты', style: store.headingStyle(18)),
+            ),
+          SizedBox(
+            height: 118,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _bundle.artists.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              itemBuilder: (_, i) {
+                final a = _bundle.artists[i];
+                return GestureDetector(
+                  onTap: () => openArtistPage(context, name: a.name, id: a.id, source: a.source, avatar: a.avatar),
+                  child: SizedBox(
+                    width: 82,
+                    child: Column(
+                      children: [
+                        NexoryCover(url: a.avatar, width: 76, height: 76, borderRadius: BorderRadius.circular(999)),
+                        const SizedBox(height: 6),
+                        Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -459,16 +472,65 @@ class _SearchScreenState extends State<SearchScreen> {
               },
             ),
           ),
+          const SizedBox(height: 12),
         ],
-
-        if (showPlaylists) ...[
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text('Плейлисты', style: store.headingStyle(16)),
-          ),
+        if (showTracks) ...[
+          if (_filter == 'all')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Треки', style: store.headingStyle(18)),
+            ),
+          for (int i = 0; i < _bundle.tracks.length; i++)
+            _trackRow(_bundle.tracks[i], _bundle.tracks, i, fg, muted, store, player),
+          const SizedBox(height: 14),
+        ],
+        if (showAlbums) ...[
+          if (_filter == 'all')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('Альбомы', style: store.headingStyle(18)),
+            ),
           SizedBox(
-            height: 196,
+            height: 186,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _bundle.albums.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) {
+                final alb = _bundle.albums[i];
+                return GestureDetector(
+                  onTap: () async {
+                    final col = await api.getAlbumTracks(alb.id, alb.source);
+                    if (mounted && col.tracks.isNotEmpty) {
+                      openPlaylistModalScreen(context, col);
+                    }
+                  },
+                  child: SizedBox(
+                    width: 134,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        NexoryCover(url: alb.cover, width: 134, height: 134, borderRadius: BorderRadius.circular(14)),
+                        const SizedBox(height: 6),
+                        Text(alb.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        Text(alb.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (showPlaylists) ...[
+          if (_filter == 'all')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('Плейлисты', style: store.headingStyle(18)),
+            ),
+          SizedBox(
+            height: 186,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _bundle.playlists.length,
@@ -476,16 +538,21 @@ class _SearchScreenState extends State<SearchScreen> {
               itemBuilder: (_, i) {
                 final pl = _bundle.playlists[i];
                 return GestureDetector(
-                  onTap: () => openPlaylistBySummary(context, pl),
+                  onTap: () async {
+                    final col = await api.getPlaylistTracks(pl.id, pl.source, ownerUid: pl.ownerUid, kind: pl.kind);
+                    if (mounted && col.tracks.isNotEmpty) {
+                      openPlaylistModalScreen(context, col);
+                    }
+                  },
                   child: SizedBox(
-                    width: 140,
+                    width: 134,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        NexoryCover(url: pl.cover, width: 140, height: 140, borderRadius: BorderRadius.circular(16)),
-                        const SizedBox(height: 7),
-                        Text(pl.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 13)),
-                        Text(pl.author, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 11.5)),
+                        NexoryCover(url: pl.cover, width: 134, height: 134, borderRadius: BorderRadius.circular(14)),
+                        const SizedBox(height: 6),
+                        Text(pl.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                        Text(pl.author.isNotEmpty ? pl.author : '${pl.trackCount} треков', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -498,64 +565,93 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _sourceChip(String id, String label, String? asset, Color fg, Color card) {
-    final active = _source == id;
-    final onFg = fg == Colors.white ? Colors.black : Colors.white;
-    return GestureDetector(
+  Widget _trackRow(
+    Track tr,
+    List<Track> list,
+    int index,
+    Color fg,
+    Color muted,
+    NexoryStore store,
+    NexoryPlayer player,
+  ) {
+    final isCur = player.currentTrack?.key == tr.key;
+    final sec = (tr.durationMs ?? 0) ~/ 1000;
+    final dur = sec > 0 ? '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}' : '';
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: () {
         HapticFeedback.selectionClick();
-        setState(() => _source = id);
-        if (_ctrl.text.trim().isNotEmpty) _doSearch(saveHistory: false);
+        player.playQueue(list, startIndex: index, contextLabel: 'Поиск');
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: active ? fg : card,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: fg.withValues(alpha: active ? 0.0 : 0.08)),
-        ),
+      onLongPress: () => showTrackContextMenu(context, tr),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            if (asset != null) ...[
-              asset.endsWith('.svg')
-                  ? SvgPicture.asset(asset, width: 15, height: 15)
-                  : ClipOval(child: Image.asset(asset, width: 15, height: 15)),
-              const SizedBox(width: 6),
+            NexoryCover(url: tr.cover, width: 48, height: 48, borderRadius: BorderRadius.circular(10)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: isCur ? store.accentColor : fg, fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (store.showPlatformBadges)
+                        Container(
+                          margin: const EdgeInsets.only(right: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                          decoration: BoxDecoration(
+                            color: tr.sourceColor.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(tr.sourceBadge, style: TextStyle(color: tr.sourceColor, fontSize: 9, fontWeight: FontWeight.w700)),
+                        ),
+                      if (tr.explicit)
+                        Container(
+                          margin: const EdgeInsets.only(right: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                          decoration: BoxDecoration(
+                            color: fg.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text('E', style: TextStyle(color: muted, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                        ),
+                      Expanded(
+                        child: Text(tr.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted, fontSize: 12.5)),
+                      ),
+                    ],
+                  ),
+                  if ((tr.lyricSnippet ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '«${tr.lyricSnippet!}»',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: fg.withValues(alpha: 0.65), fontSize: 11.5, fontStyle: FontStyle.italic),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (dur.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(dur, style: TextStyle(color: muted, fontSize: 12)),
             ],
-            Text(
-              label,
-              style: TextStyle(color: active ? onFg : fg, fontSize: 12.5, fontWeight: FontWeight.w700),
+            IconButton(
+              onPressed: () => showTrackContextMenu(context, tr),
+              icon: Icon(Icons.more_vert_rounded, size: 19, color: muted),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _typePill(String id, String label, Color fg, Color muted, Color card) {
-    final active = _type == id;
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        final prev = _type;
-        setState(() => _type = id);
-        if (_ctrl.text.trim().isNotEmpty && (prev == 'lyrics' || id == 'lyrics')) {
-          _doSearch(saveHistory: false);
-        }
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? fg.withValues(alpha: 0.14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: active ? fg.withValues(alpha: 0.25) : fg.withValues(alpha: 0.08)),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(color: active ? fg : muted, fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),
     );

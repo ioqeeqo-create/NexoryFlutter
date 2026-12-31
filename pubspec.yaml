@@ -1,7 +1,7 @@
 name: nexory
 description: Nexory music player built natively in Flutter.
 publish_to: 'none'
-version: 3.0.0+1
+version: 3.1.0+1
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -31,12 +31,6 @@ flutter:
     - assets/icons/
     - assets/images/
   fonts:
-    - family: Unbounded
-      fonts:
-        - asset: assets/fonts/Unbounded-Bold.ttf
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
     - family: MedeoSans
       fonts:
         - asset: assets/fonts/MedeoSans-Regular.ttf
@@ -47,6 +41,30 @@ flutter:
           weight: 600
         - asset: assets/fonts/MedeoSans-Bold.ttf
           weight: 700
+    - family: MedeoSansTitle
+      fonts:
+        - asset: assets/fonts/MedeoSans-Title.ttf
+          weight: 700
+    - family: RobotoFlexWave
+      fonts:
+        - asset: assets/fonts/RobotoFlex-Wave.ttf
+          weight: 700
+    - family: RobotoFlexSection
+      fonts:
+        - asset: assets/fonts/RobotoFlex-Section.ttf
+          weight: 400
+    - family: RobotoFlex
+      fonts:
+        - asset: assets/fonts/RobotoFlex-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/RobotoFlex-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-Bold.ttf
     - family: MedeoMono
       fonts:
         - asset: assets/fonts/MedeoMono-Regular.ttf
@@ -57,12 +75,6 @@ flutter:
       fonts:
         - asset: assets/fonts/MedeoPixel-Regular.ttf
           weight: 400
-    - family: RobotoFlex
-      fonts:
-        - asset: assets/fonts/RobotoFlex-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/RobotoFlex-Bold.ttf
-          weight: 700
     - family: MinecraftRus
       fonts:
         - asset: assets/fonts/MinecraftRus-Regular.ttf

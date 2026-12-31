@@ -23,11 +23,19 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Track> _forYou = [];
   List<Track> _charts = [];
   bool _loadingFeed = false;
+  int _recentPage = 0;
+  final PageController _recentPager = PageController(viewportFraction: 0.94);
 
   @override
   void initState() {
     super.initState();
     _loadFeed();
+  }
+
+  @override
+  void dispose() {
+    _recentPager.dispose();
+    super.dispose();
   }
 
   Future<void> _loadFeed() async {
@@ -50,16 +58,37 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  ({String l1, String l2}) _greetingLines() {
-    final h = DateTime.now().hour;
-    if (h >= 0 && h < 6) return (l1: 'Тихие песни', l2: 'для ночи');
-    if (h < 12) return (l1: 'Утренний ритм', l2: 'для старта');
-    if (h < 18) return (l1: 'Твой саундтрек', l2: 'на день');
-    return (l1: 'Вечерние треки', l2: 'после дел');
+  String _waveHeadline(String moodId) {
+    switch (moodId) {
+      case 'energetic':
+        return 'Заряд энергии\nиз ваших жанров';
+      case 'calm':
+        return 'Спокойные треки\nдля отдыха';
+      case 'happy':
+        return 'Светлое из\nваших жанров';
+      case 'sad':
+        return 'Лиричное под\nнастроение';
+      case 'focus':
+        return 'Ритм для\nфокуса и дел';
+      default:
+        final h = DateTime.now().hour;
+        if (h >= 0 && h < 6) return 'Тихие песни\nдля ночи';
+        if (h < 12) return 'Доброе утро,\nзвуки для вас';
+        if (h < 18) return 'Светлое из\nваших жанров';
+        return 'Добрый вечер,\nзвуки для вас';
+    }
   }
 
   WaveMoodOption _currentMood(String id) {
     return kWaveMoods.firstWhere((m) => m.id == id, orElse: () => kWaveMoods.first);
+  }
+
+  String _fmtMs(int? ms) {
+    final sec = (ms ?? 0) ~/ 1000;
+    if (sec <= 0) return '';
+    final m = sec ~/ 60;
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 
   void _openWaveSheet() {
@@ -67,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF121318),
+      backgroundColor: const Color(0xFF111114),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -76,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
           builder: (context, store, _) {
             return SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 22),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,9 +118,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text('Настройка Моей волны', style: store.headingStyle(19, color: Colors.white)),
+                    Text('Мой вкус', style: store.headingStyle(20, color: Colors.white)),
                     const SizedBox(height: 14),
-                    const Text('Настроение', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
+                    const Text('Настроение', style: TextStyle(color: Colors.white54, fontSize: 12.5)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -99,15 +128,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: kWaveMoods.map((m) {
                         final active = store.waveMood == m.id;
                         return ChoiceChip(
-                          avatar: Container(
-                            width: 10,
-                            height: 10,
-                            decoration: BoxDecoration(color: m.tint, shape: BoxShape.circle),
-                          ),
                           label: Text(m.label),
                           selected: active,
                           selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1D1F27),
+                          backgroundColor: const Color(0xFF1B1B1F),
+                          side: BorderSide.none,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                           labelStyle: TextStyle(
                             color: active ? Colors.black : Colors.white,
                             fontWeight: FontWeight.w600,
@@ -120,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Характер', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
+                    const Text('Характер', style: TextStyle(color: Colors.white54, fontSize: 12.5)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -130,8 +156,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: Text(d.label),
                           selected: active,
                           selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1D1F27),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
+                          backgroundColor: const Color(0xFF1B1B1F),
+                          side: BorderSide.none,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                          labelStyle: TextStyle(
+                            color: active ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                           onSelected: (_) {
                             HapticFeedback.selectionClick();
                             store.update(() => store.waveDiversity = d.id);
@@ -140,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       }).toList(),
                     ),
                     const SizedBox(height: 14),
-                    const Text('Язык треков', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
+                    const Text('Язык треков', style: TextStyle(color: Colors.white54, fontSize: 12.5)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -150,8 +181,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           label: Text(l.label),
                           selected: active,
                           selectedColor: Colors.white,
-                          backgroundColor: const Color(0xFF1D1F27),
-                          labelStyle: TextStyle(color: active ? Colors.black : Colors.white, fontWeight: FontWeight.w600),
+                          backgroundColor: const Color(0xFF1B1B1F),
+                          side: BorderSide.none,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                          labelStyle: TextStyle(
+                            color: active ? Colors.black : Colors.white,
+                            fontWeight: FontWeight.w600,
+                          ),
                           onSelected: (_) {
                             HapticFeedback.selectionClick();
                             store.update(() => store.waveLanguage = l.id);
@@ -159,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       }).toList(),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -167,13 +203,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
                         ),
                         onPressed: () {
                           Navigator.pop(ctx);
                           context.read<NexoryPlayer>().startMyWave(resetSession: true);
                         },
-                        child: const Text('Обновить волну', style: TextStyle(fontWeight: FontWeight.w700)),
+                        child: const Text('Обновить волну', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
                     ),
                   ],
@@ -186,6 +223,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openAllRecent(BuildContext context, List<Track> recent) {
+    if (recent.isEmpty) return;
+    openPlaylistModalScreen(
+      context,
+      PlaylistModel(id: 'recent_all', name: 'Недавнее', tracks: recent),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NexoryStore>();
@@ -194,20 +239,45 @@ class _HomeScreenState extends State<HomeScreen> {
     final muted = store.subTextColor;
     final card = store.cardColor;
     final mood = _currentMood(store.waveMood);
-    final greet = _greetingLines();
 
-    final recentGrid = store.recent.take(6).toList();
-    final forYouCards = _forYou.isNotEmpty
+    final forYouPool = _forYou.isNotEmpty
         ? _forYou
-        : (store.likes.isNotEmpty ? store.likes.take(12).toList() : const <Track>[]);
+        : (store.likes.isNotEmpty ? store.likes : _charts);
+    final recentList = store.recent.take(20).toList();
+    final recentPages = <List<Track>>[];
+    for (int i = 0; i < recentList.length; i += 4) {
+      recentPages.add(recentList.sublist(i, (i + 4).clamp(0, recentList.length)));
+    }
 
-    final waveSubtitle = [
-      mood.label,
-      if (store.waveLanguage == 'russian') 'Русские',
-      if (store.waveLanguage == 'not-russian') 'Зарубежные',
-      if (store.waveDiversity == 'discover') 'Новое',
-      if (store.waveDiversity == 'favorite') 'Знакомое',
-    ].join(' · ');
+    final releases = _charts.take(12).toList();
+    final niche = _charts.length > 8
+        ? _charts.skip(8).take(12).toList()
+        : (forYouPool.length > 6 ? forYouPool.skip(6).take(10).toList() : forYouPool);
+
+    final anchorTrack = store.recent.isNotEmpty
+        ? store.recent.first
+        : (forYouPool.isNotEmpty ? forYouPool.first : null);
+
+    // Unique artists from feed for "Похоже на ..." circular cards
+    final seenArtists = <String>{};
+    final similarArtists = <Track>[];
+    for (final t in [...forYouPool, ..._charts]) {
+      final a = t.artist.split(',').first.trim();
+      if (a.isNotEmpty && seenArtists.add(a.toLowerCase())) {
+        similarArtists.add(t);
+      }
+      if (similarArtists.length >= 6) break;
+    }
+
+    final mixSubtitleForYou = forYouPool.isNotEmpty
+        ? '${forYouPool.take(2).map((t) => t.artist.split(',').first).join(', ')} и ещё ${forYouPool.length}'
+        : 'Подборка под ваш вкус';
+    final mixSubtitleDiscover = _charts.isNotEmpty
+        ? '${_charts.take(2).map((t) => t.artist.split(',').first).join(', ')} и ещё ${_charts.length}'
+        : 'Новые треки и открытия';
+    final mixSubtitleByTrack = anchorTrack != null
+        ? '${anchorTrack.title}, ${anchorTrack.artist}'
+        : 'Волна по последнему треку';
 
     return SafeArea(
       bottom: false,
@@ -216,251 +286,224 @@ class _HomeScreenState extends State<HomeScreen> {
         color: fg,
         backgroundColor: card,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 178),
+          padding: const EdgeInsets.fromLTRB(0, 6, 0, 175),
           children: [
-            // Top bar: Nexory icon + Search quick action
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: Image.asset('assets/images/nexory-icon.png', width: 32, height: 32),
-                ),
-                const SizedBox(width: 10),
-                Text('Nexory', style: store.headingStyle(17)),
-                const Spacer(),
-                GestureDetector(
-                  onTap: _openWaveSheet,
-                  child: Container(
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: card,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: fg.withValues(alpha: 0.08)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: mood.tint, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 7),
-                        Text(mood.label, style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                      ],
-                    ),
+            // Minimal top-left Dotify-style brand emblem ONLY (frames 00:05, 00:11)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Image.asset('assets/images/nexory-icon.png', width: 32, height: 32),
                   ),
-                ),
-                const SizedBox(width: 6),
-                IconButton(
-                  onPressed: widget.onOpenSearch,
-                  icon: SolarIcon('magnifer-linear', size: 22, color: fg),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Desktop-DNA Hero Greeting in Unbounded ExtraBold + Wave Action Row
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    onTap: _openWaveSheet,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(greet.l1, style: store.headingStyle(26, height: 1.06)),
-                        Text(greet.l2, style: store.headingStyle(26, color: muted, height: 1.12)),
-                        const SizedBox(height: 6),
-                        Text(
-                          '$waveSubtitle ›',
-                          style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    if (player.isWaveMode && player.currentTrack != null) {
-                      player.togglePlay();
-                    } else {
-                      player.startMyWave(resetSession: false);
-                    }
-                  },
-                  child: Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: fg,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: mood.tint.withValues(alpha: 0.32),
-                          blurRadius: 22,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: player.isLoading && player.isWaveMode
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2.5, color: store.bgColor),
-                            )
-                          : SolarIcon(
-                              (player.isPlaying && player.isWaveMode) ? 'pause-bold' : 'play-bold',
-                              size: 24,
-                              color: store.bgColor,
-                            ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
 
-            const SizedBox(height: 6),
-
-            // Halftone 2D Dot-Matrix Wave Centerpiece with Mood Glow
+            // Giant pure-white organic dot-matrix orb (frames 00:05–00:13)
             Center(
               child: WaveDotMatrix(
-                size: 268,
                 isPlaying: player.isPlaying && player.isWaveMode,
-                dotColor: store.isLight ? const Color(0xFF101114) : Colors.white,
-                glowColor: mood.tint,
-                onTap: () => player.startMyWave(resetSession: false),
+                dotColor: fg,
+                size: 278,
+                onTap: () => player.startMyWave(),
                 onLongPress: _openWaveSheet,
               ),
             ),
 
-            if (player.errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.redAccent.withValues(alpha: 0.28)),
-                ),
-                child: Text(player.errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 13)),
-              ),
-            ],
-
-            // Compact 2-column "Недавние" Grid (like Apple Music / Spotify / Desktop)
-            if (recentGrid.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text('Недавние', style: store.headingStyle(18)),
-              const SizedBox(height: 10),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: recentGrid.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 2.85,
-                ),
-                itemBuilder: (ctx, i) {
-                  final tr = recentGrid[i];
-                  final active = player.currentTrack?.key == tr.key;
-                  return GestureDetector(
-                    onTap: () => player.playQueue(store.recent, startIndex: i, contextLabel: 'Недавние'),
-                    onLongPress: () => showTrackContextMenu(context, tr),
-                    child: Container(
-                      padding: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: active ? fg.withValues(alpha: 0.12) : card,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: fg.withValues(alpha: active ? 0.22 : 0.06)),
-                      ),
-                      child: Row(
+            // Wave Headline + "Мой вкус" on left, Big 54x54 White Circular Play Button on right
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _openWaveSheet,
+                      behavior: HitTestBehavior.opaque,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          NexoryCover(
-                            url: tr.cover,
-                            width: 54,
-                            height: double.infinity,
-                            borderRadius: const BorderRadius.horizontal(left: Radius.circular(13)),
+                          Text(
+                            _waveHeadline(store.waveMood),
+                            style: store.waveTitleStyle(27, height: 1.08),
                           ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  tr.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w700),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  tr.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: muted, fontSize: 11),
-                                ),
-                              ],
-                            ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                store.waveMood == 'default' ? 'Мой вкус' : 'Мой вкус · ${mood.label}',
+                                style: TextStyle(color: muted, fontSize: 13.5, fontWeight: FontWeight.w500),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.chevron_right_rounded, size: 16, color: muted),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
-
-            // "Для вас" Horizontal Halftone Carousel
-            if (forYouCards.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Text('Для вас', style: store.headingStyle(18)),
-                  const Spacer(),
-                  if (_loadingFeed)
-                    SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: muted)),
+                  ),
+                  const SizedBox(width: 12),
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      if (player.isWaveMode && player.currentTrack != null) {
+                        player.togglePlay();
+                      } else {
+                        player.startMyWave();
+                      }
+                    },
+                    child: Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: fg,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: player.isLoading && player.isWaveMode
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: store.isLight ? Colors.white : Colors.black,
+                                ),
+                              )
+                            : SolarIcon(
+                                (player.isPlaying && player.isWaveMode) ? 'pause-bold' : 'play-bold',
+                                size: 22,
+                                color: store.isLight ? Colors.white : Colors.black,
+                              ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
+            ),
+
+            // Halftone Mix Cards Row ("Для вас", "Открытия", "Вкус по треку") — frames 00:05, 00:06, 00:11
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 224,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  _mixCard(
+                    title: 'Для вас',
+                    subtitle: mixSubtitleForYou,
+                    primaryCover: forYouPool.isNotEmpty ? (forYouPool.first.cover ?? '') : '',
+                    secondaryCover: forYouPool.length > 1 ? (forYouPool[1].cover ?? '') : '',
+                    fg: fg,
+                    muted: muted,
+                    card: card,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (forYouPool.isNotEmpty) {
+                        player.playQueue(forYouPool, contextLabel: 'Для вас');
+                      } else {
+                        player.startMyWave();
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 14),
+                  _mixCard(
+                    title: 'Открытия',
+                    subtitle: mixSubtitleDiscover,
+                    primaryCover: _charts.isNotEmpty ? (_charts.first.cover ?? '') : '',
+                    secondaryCover: _charts.length > 1 ? (_charts[1].cover ?? '') : '',
+                    fg: fg,
+                    muted: muted,
+                    card: card,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (_charts.isNotEmpty) {
+                        player.playQueue(_charts, contextLabel: 'Открытия');
+                      } else {
+                        store.update(() => store.waveDiversity = 'discover');
+                        player.startMyWave(resetSession: true);
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 14),
+                  _mixCard(
+                    title: 'Вкус по треку',
+                    subtitle: mixSubtitleByTrack,
+                    primaryCover: anchorTrack?.cover ?? '',
+                    secondaryCover: store.recent.length > 1 ? (store.recent[1].cover ?? '') : '',
+                    layered: true,
+                    fg: fg,
+                    muted: muted,
+                    card: card,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      if (anchorTrack != null) {
+                        player.startWaveByTrack(anchorTrack);
+                      } else {
+                        player.startMyWave();
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // "Недавнее >" with pagination dots & 4-row paged track columns (frames 00:08, 00:10, 00:15)
+            if (recentPages.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => _openAllRecent(context, recentList),
+                      child: Row(
+                        children: [
+                          Text('Недавнее', style: store.headingStyle(21)),
+                          const SizedBox(width: 4),
+                          Icon(Icons.chevron_right_rounded, size: 22, color: muted),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    if (recentPages.length > 1)
+                      Row(
+                        children: List.generate(recentPages.length, (i) {
+                          final active = i == _recentPage;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            margin: const EdgeInsets.only(left: 4),
+                            width: active ? 14 : 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: active ? fg : fg.withValues(alpha: 0.25),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          );
+                        }),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               SizedBox(
-                height: 204,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: forYouCards.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                  itemBuilder: (ctx, i) {
-                    final tr = forYouCards[i];
-                    return GestureDetector(
-                      onTap: () => player.playQueue(forYouCards, startIndex: i, contextLabel: 'Для вас'),
-                      onLongPress: () => showTrackContextMenu(context, tr),
-                      child: SizedBox(
-                        width: 150,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            HalftoneCover(url: tr.cover, size: 150, radius: 18),
-                            const SizedBox(height: 8),
-                            Text(
-                              tr.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              tr.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
+                height: (recentPages.first.length * 60.0).clamp(64.0, 244.0),
+                child: PageView.builder(
+                  controller: _recentPager,
+                  itemCount: recentPages.length,
+                  onPageChanged: (i) => setState(() => _recentPage = i),
+                  itemBuilder: (_, pageIdx) {
+                    final pageTracks = recentPages[pageIdx];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: Column(
+                        children: pageTracks.map((tr) {
+                          final globalIdx = recentList.indexOf(tr);
+                          return _compactRecentRow(context, tr, recentList, globalIdx, fg, muted, store);
+                        }).toList(),
                       ),
                     );
                   },
@@ -468,24 +511,153 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
 
-            // "Чарты" Ranked List
-            if (_charts.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              Text('Чарты', style: store.headingStyle(18)),
-              const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: card,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: fg.withValues(alpha: 0.06)),
-                ),
-                child: Column(
+            // "Релизы" horizontal square cards (frames 00:10, 00:16)
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text('Релизы', style: store.headingStyle(21)),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 198,
+              child: releases.isEmpty
+                  ? _loadingSquares(card)
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: releases.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) {
+                        final tr = releases[i];
+                        return _squareTrackCard(
+                          context,
+                          tr,
+                          fg,
+                          muted,
+                          card,
+                          onTap: () => player.playQueue(releases, startIndex: i, contextLabel: 'Релизы'),
+                        );
+                      },
+                    ),
+            ),
+
+            // "Похоже на [avatar] [Artist]" mixing square tracks & circular artist cards (frames 00:16, 00:18)
+            if (similarArtists.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
                   children: [
-                    for (var i = 0; i < _charts.take(8).length; i++) ...[
-                      if (i > 0) Divider(color: fg.withValues(alpha: 0.05), height: 1, indent: 68),
-                      _chartRow(context, _charts[i], i, player, fg, muted),
+                    Text('Похоже на', style: store.headingStyle(21)),
+                    const SizedBox(width: 8),
+                    if (anchorTrack != null && (anchorTrack.cover ?? '').isNotEmpty) ...[
+                      NexoryCover(
+                        url: anchorTrack.cover,
+                        width: 24,
+                        height: 24,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      const SizedBox(width: 6),
                     ],
+                    Expanded(
+                      child: Text(
+                        anchorTrack?.artist.split(',').first ?? similarArtists.first.artist.split(',').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: store.headingStyle(21, color: muted),
+                      ),
+                    ),
                   ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 198,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: similarArtists.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) {
+                    final tr = similarArtists[i];
+                    final isArtistCard = i % 2 == 1;
+                    if (isArtistCard) {
+                      final artistName = tr.artist.split(',').first.trim();
+                      return GestureDetector(
+                        onTap: () => openArtistPage(
+                          context,
+                          name: artistName,
+                          id: tr.artistId ?? '',
+                          source: tr.source,
+                          avatar: tr.cover,
+                        ),
+                        child: SizedBox(
+                          width: 144,
+                          child: Column(
+                            children: [
+                              NexoryCover(
+                                url: tr.cover,
+                                width: 144,
+                                height: 144,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                artistName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: fg, fontSize: 13.5, fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Артист',
+                                style: TextStyle(color: muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    return _squareTrackCard(
+                      context,
+                      tr,
+                      fg,
+                      muted,
+                      card,
+                      onTap: () => player.playQueue(similarArtists, startIndex: i, contextLabel: 'Похожее'),
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            // "Нишевое" horizontal square cards (frame 00:18)
+            if (niche.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text('Нишевое', style: store.headingStyle(21)),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 198,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: niche.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) {
+                    final tr = niche[i];
+                    return _squareTrackCard(
+                      context,
+                      tr,
+                      fg,
+                      muted,
+                      card,
+                      onTap: () => player.playQueue(niche, startIndex: i, contextLabel: 'Нишевое'),
+                    );
+                  },
                 ),
               ),
             ],
@@ -495,52 +667,237 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _chartRow(BuildContext context, Track tr, int idx, NexoryPlayer player, Color fg, Color muted) {
-    final active = player.currentTrack?.key == tr.key;
-    final rank = tr.chartRank ?? (idx + 1);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      leading: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 24,
-            child: Text(
-              '$rank',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'MedeoMono',
-                color: rank <= 3 ? const Color(0xFFFACC15) : muted,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+  Widget _mixCard({
+    required String title,
+    required String subtitle,
+    required String primaryCover,
+    required String secondaryCover,
+    required Color fg,
+    required Color muted,
+    required Color card,
+    required VoidCallback onTap,
+    bool layered = false,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: layered ? 196 : 158,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 158,
+              width: layered ? 196 : 158,
+              child: Stack(
+                children: [
+                  if (layered && secondaryCover.isNotEmpty)
+                    Positioned(
+                      right: 0,
+                      top: 10,
+                      bottom: 10,
+                      width: 124,
+                      child: Opacity(
+                        opacity: 0.42,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: NexoryCover(url: secondaryCover, width: 124, height: 138),
+                        ),
+                      ),
+                    ),
+                  HalftoneCover(
+                    url: primaryCover,
+                    size: 158,
+                    radius: 16,
+                    halftone: true,
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          NexoryCover(url: tr.cover, width: 44, height: 44, borderRadius: BorderRadius.circular(10)),
-        ],
-      ),
-      title: Text(
-        tr.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: active ? const Color(0xFF1ED760) : fg,
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
+            const SizedBox(height: 9),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: muted, fontSize: 11.5, height: 1.25),
+            ),
+          ],
         ),
       ),
-      subtitle: Text(
-        tr.artist,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: muted, fontSize: 12),
+    );
+  }
+
+  Widget _compactRecentRow(
+    BuildContext context,
+    Track tr,
+    List<Track> list,
+    int index,
+    Color fg,
+    Color muted,
+    NexoryStore store,
+  ) {
+    final player = context.read<NexoryPlayer>();
+    final dur = _fmtMs(tr.durationMs);
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        player.playQueue(list, startIndex: index, contextLabel: 'Недавнее');
+      },
+      onLongPress: () => showTrackContextMenu(context, tr),
+      child: SizedBox(
+        height: 58,
+        child: Row(
+          children: [
+            NexoryCover(
+              url: tr.cover,
+              width: 46,
+              height: 46,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      if (tr.explicit)
+                        Container(
+                          margin: const EdgeInsets.only(right: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                          decoration: BoxDecoration(
+                            color: fg.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text('E', style: TextStyle(color: muted, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                        ),
+                      Expanded(
+                        child: Text(
+                          tr.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: muted, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            if (dur.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Text(dur, style: TextStyle(color: muted, fontSize: 12)),
+            ],
+            IconButton(
+              onPressed: () => showTrackContextMenu(context, tr),
+              icon: Icon(Icons.more_vert_rounded, size: 18, color: muted),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
+            ),
+          ],
+        ),
       ),
-      trailing: IconButton(
-        icon: Icon(Icons.more_horiz_rounded, color: muted, size: 20),
-        onPressed: () => showTrackContextMenu(context, tr),
+    );
+  }
+
+  Widget _squareTrackCard(
+    BuildContext context,
+    Track tr,
+    Color fg,
+    Color muted,
+    Color card, {
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      onLongPress: () => showTrackContextMenu(context, tr),
+      child: SizedBox(
+        width: 144,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            NexoryCover(
+              url: tr.cover,
+              width: 144,
+              height: 144,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: fg, fontSize: 13.8, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                if (tr.explicit)
+                  Container(
+                    margin: const EdgeInsets.only(right: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
+                    decoration: BoxDecoration(
+                      color: fg.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text('E', style: TextStyle(color: muted, fontSize: 9, fontWeight: FontWeight.w700)),
+                  ),
+                Expanded(
+                  child: Text(
+                    tr.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: muted, fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      onTap: () => player.playQueue(_charts, startIndex: idx, contextLabel: 'Чарты'),
+    );
+  }
+
+  Widget _loadingSquares(Color card) {
+    return ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      itemCount: 4,
+      separatorBuilder: (_, __) => const SizedBox(width: 12),
+      itemBuilder: (_, __) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 144,
+            height: 144,
+            decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(16)),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: 96,
+            height: 12,
+            decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(6)),
+          ),
+        ],
+      ),
     );
   }
 }
