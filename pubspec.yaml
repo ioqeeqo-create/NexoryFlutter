@@ -1,7 +1,7 @@
 name: nexory
 description: Nexory music player built natively in Flutter.
 publish_to: 'none'
-version: 1.0.0+1
+version: 3.0.0+1
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -31,6 +31,12 @@ flutter:
     - assets/icons/
     - assets/images/
   fonts:
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-Bold.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
     - family: MedeoSans
       fonts:
         - asset: assets/fonts/MedeoSans-Regular.ttf

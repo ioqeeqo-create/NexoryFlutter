@@ -15,11 +15,13 @@ class NexoryPlayer extends ChangeNotifier {
   List<Track> queue = [];
   int currentIndex = -1;
   bool isWaveMode = false;
+  String queueContext = 'Очередь';
   bool isLoading = false;
   bool isPlaying = false;
   bool shuffle = false;
   LoopMode loopMode = LoopMode.off;
   String? errorMessage;
+  String? activeUncensoredBadge;
 
   Duration position = Duration.zero;
   Duration duration = Duration.zero;
@@ -107,6 +109,7 @@ class NexoryPlayer extends ChangeNotifier {
   Future<void> _initAudio() async {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
+    await _audio.setSpeed(store.playbackSpeed);
 
     _audio.playerStateStream.listen((state) {
       isPlaying = state.playing;
@@ -129,18 +132,72 @@ class NexoryPlayer extends ChangeNotifier {
     });
 
     _statTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (isPlaying) {
-        store.addListenSeconds(5);
-      }
+      if (isPlaying) store.addListenSeconds(5);
     });
   }
 
-  Future<void> playQueue(List<Track> tracks, {int startIndex = 0, bool wave = false}) async {
+  Future<void> setPlaybackSpeed(double speed) async {
+    final s = speed.clamp(0.5, 2.0);
+    store.update(() => store.playbackSpeed = s);
+    await _audio.setSpeed(s);
+    notifyListeners();
+  }
+
+  Future<void> playQueue(List<Track> tracks, {int startIndex = 0, bool wave = false, String? contextLabel}) async {
     if (tracks.isEmpty) return;
     queue = List<Track>.from(tracks);
     currentIndex = startIndex.clamp(0, queue.length - 1);
     isWaveMode = wave;
+    queueContext = contextLabel ?? (wave ? 'Моя волна' : 'Очередь');
     await _playCurrent();
+  }
+
+  void playNext(Track track) {
+    if (queue.isEmpty) {
+      unawaited(playQueue([track]));
+      return;
+    }
+    final insertAt = (currentIndex + 1).clamp(0, queue.length);
+    queue.insert(insertAt, track);
+    notifyListeners();
+  }
+
+  void addToQueue(List<Track> tracks) {
+    if (tracks.isEmpty) return;
+    if (queue.isEmpty) {
+      unawaited(playQueue(tracks));
+      return;
+    }
+    queue.addAll(tracks);
+    notifyListeners();
+  }
+
+  Future<void> jumpToQueueIndex(int idx) async {
+    if (idx < 0 || idx >= queue.length) return;
+    currentIndex = idx;
+    await _playCurrent();
+  }
+
+  void removeFromQueueAt(int idx) {
+    if (idx < 0 || idx >= queue.length) return;
+    if (idx == currentIndex) return;
+    queue.removeAt(idx);
+    if (idx < currentIndex) currentIndex--;
+    notifyListeners();
+  }
+
+  void reorderQueue(int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= queue.length) return;
+    if (newIndex > oldIndex) newIndex--;
+    newIndex = newIndex.clamp(0, queue.length - 1);
+    final curKey = currentTrack?.key;
+    final moved = queue.removeAt(oldIndex);
+    queue.insert(newIndex, moved);
+    if (curKey != null) {
+      final found = queue.indexWhere((t) => t.key == curKey);
+      if (found >= 0) currentIndex = found;
+    }
+    notifyListeners();
   }
 
   Future<void> startMyWave({bool resetSession = true}) async {
@@ -155,7 +212,7 @@ class NexoryPlayer extends ChangeNotifier {
       final tracks = await api.waveFetch(resetSession: resetSession, excludeIds: exclude);
       if (tracks.isEmpty) throw Exception('Волна не вернула треки');
       unawaited(api.waveFeedback('radioStarted'));
-      await playQueue(tracks, startIndex: 0, wave: true);
+      await playQueue(tracks, startIndex: 0, wave: true, contextLabel: 'Моя волна');
     } catch (e) {
       errorMessage = e.toString().replaceFirst('Exception: ', '');
       isLoading = false;
@@ -163,17 +220,46 @@ class NexoryPlayer extends ChangeNotifier {
     }
   }
 
+  Future<void> startWaveByTrack(Track seed) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final similar = await api.fetchWaveByTrack(seed);
+      await playQueue([seed, ...similar], startIndex: 0, wave: false, contextLabel: 'Волна · ${seed.title}');
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String> findAndPlayUncensored(Track track) async {
+    final alt = await api.findAlternativeTrack(track, forUncensored: true, force: true);
+    if (alt == null) throw Exception('Оригинал без цензуры не найден на других площадках');
+    store.saveUncensoredOverride(track, alt);
+    if (currentTrack?.key == track.key) {
+      await _playCurrent();
+    } else {
+      await playQueue([track], startIndex: 0, contextLabel: 'Без цензуры · ${alt.sourceBadge}');
+    }
+    return alt.sourceBadge;
+  }
+
   Future<void> _playCurrent() async {
     final track = currentTrack;
     if (track == null) return;
     isLoading = true;
     errorMessage = null;
+    activeUncensoredBadge = null;
     lyrics = const LyricsResult();
     notifyListeners();
 
     try {
-      final url = await api.resolveTrackUrl(track);
-      await _audio.setUrl(url);
+      final res = await api.resolveTrackStream(track);
+      activeUncensoredBadge = res.switchedFrom;
+      await _audio.setUrl(res.url);
+      await _audio.setSpeed(store.playbackSpeed);
       store.pushRecent(track);
       if (isWaveMode) {
         unawaited(api.waveFeedback('trackStarted', trackId: track.id));

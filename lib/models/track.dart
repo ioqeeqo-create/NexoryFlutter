@@ -1,36 +1,90 @@
+import 'package:flutter/material.dart';
+
 class Track {
   final String id;
-  final String source; // 'yandex' | 'vk' | 'soundcloud'
+  final String source; // 'yandex' | 'spotify' | 'deezer' | 'soundcloud' | 'vk'
   final String title;
   final String artist;
+  final String? artistId;
+  final String? album;
+  final String? albumId;
   final String? cover;
   final String? url;
+  final String? previewUrl;
   final int? durationMs;
   final String? batchId;
   final String? radioSessionId;
   final List<dynamic>? scTranscoding;
+  final bool explicit;
+  final bool censored;
+  final bool unavailable;
+  final String? lyricSnippet;
+  final int? chartRank;
+  final String? uncensoredSource;
 
   const Track({
     required this.id,
     required this.source,
     required this.title,
     required this.artist,
+    this.artistId,
+    this.album,
+    this.albumId,
     this.cover,
     this.url,
+    this.previewUrl,
     this.durationMs,
     this.batchId,
     this.radioSessionId,
     this.scTranscoding,
+    this.explicit = false,
+    this.censored = false,
+    this.unavailable = false,
+    this.lyricSnippet,
+    this.chartRank,
+    this.uncensoredSource,
   });
 
   String get key => '${normalizeSource(source)}:$id';
+
+  String get sourceBadge {
+    switch (normalizeSource(source)) {
+      case 'spotify':
+        return 'SP';
+      case 'deezer':
+        return 'DZ';
+      case 'soundcloud':
+        return 'SC';
+      case 'vk':
+        return 'VK';
+      default:
+        return 'YM';
+    }
+  }
+
+  Color get sourceColor {
+    switch (normalizeSource(source)) {
+      case 'spotify':
+        return const Color(0xFF1ED760);
+      case 'deezer':
+        return const Color(0xFF8B5CF6);
+      case 'soundcloud':
+        return const Color(0xFFFF6A00);
+      case 'vk':
+        return const Color(0xFF0077FF);
+      default:
+        return const Color(0xFFFACC15);
+    }
+  }
 
   static String normalizeSource(String raw) {
     final s = raw.trim().toLowerCase();
     if (s == 'ya' || s == 'ym' || s == 'yandex_music') return 'yandex';
     if (s == 'vk' || s == 'vkontakte') return 'vk';
     if (s == 'sc' || s == 'soundcloud') return 'soundcloud';
-    return s;
+    if (s == 'dz' || s == 'deezer') return 'deezer';
+    if (s == 'sp' || s == 'spotify') return 'spotify';
+    return s.isEmpty ? 'yandex' : s;
   }
 
   Track copyWith({
@@ -38,24 +92,44 @@ class Track {
     String? source,
     String? title,
     String? artist,
+    String? artistId,
+    String? album,
+    String? albumId,
     String? cover,
     String? url,
+    String? previewUrl,
     int? durationMs,
     String? batchId,
     String? radioSessionId,
     List<dynamic>? scTranscoding,
+    bool? explicit,
+    bool? censored,
+    bool? unavailable,
+    String? lyricSnippet,
+    int? chartRank,
+    String? uncensoredSource,
   }) {
     return Track(
       id: id ?? this.id,
       source: source ?? this.source,
       title: title ?? this.title,
       artist: artist ?? this.artist,
+      artistId: artistId ?? this.artistId,
+      album: album ?? this.album,
+      albumId: albumId ?? this.albumId,
       cover: cover ?? this.cover,
       url: url ?? this.url,
+      previewUrl: previewUrl ?? this.previewUrl,
       durationMs: durationMs ?? this.durationMs,
       batchId: batchId ?? this.batchId,
       radioSessionId: radioSessionId ?? this.radioSessionId,
       scTranscoding: scTranscoding ?? this.scTranscoding,
+      explicit: explicit ?? this.explicit,
+      censored: censored ?? this.censored,
+      unavailable: unavailable ?? this.unavailable,
+      lyricSnippet: lyricSnippet ?? this.lyricSnippet,
+      chartRank: chartRank ?? this.chartRank,
+      uncensoredSource: uncensoredSource ?? this.uncensoredSource,
     );
   }
 
@@ -64,12 +138,20 @@ class Track {
         'source': source,
         'title': title,
         'artist': artist,
+        if (artistId != null && artistId!.isNotEmpty) 'artistId': artistId,
+        if (album != null && album!.isNotEmpty) 'album': album,
+        if (albumId != null && albumId!.isNotEmpty) 'albumId': albumId,
         if (cover != null) 'cover': cover,
         if (url != null) 'url': url,
+        if (previewUrl != null && previewUrl!.isNotEmpty) 'previewUrl': previewUrl,
         if (durationMs != null) 'durationMs': durationMs,
         if (batchId != null) 'batchId': batchId,
         if (radioSessionId != null) 'radioSessionId': radioSessionId,
         if (scTranscoding != null) 'scTranscoding': scTranscoding,
+        if (explicit) 'explicit': true,
+        if (censored) 'censored': true,
+        if (unavailable) 'unavailable': true,
+        if (lyricSnippet != null && lyricSnippet!.isNotEmpty) 'lyricSnippet': lyricSnippet,
       };
 
   factory Track.fromJson(Map<String, dynamic> json) {
@@ -102,14 +184,159 @@ class Track {
       source: src,
       title: (json['title'] ?? json['name'] ?? 'Без названия').toString().trim(),
       artist: artist.trim(),
+      artistId: json['artistId']?.toString(),
+      album: json['album']?.toString(),
+      albumId: json['albumId']?.toString(),
       cover: (json['cover'] ?? json['coverUrl'] ?? json['cover_uri'] ?? json['thumbnail'])?.toString(),
       url: json['url']?.toString(),
+      previewUrl: json['previewUrl']?.toString(),
       durationMs: ms,
       batchId: json['batchId']?.toString(),
       radioSessionId: json['radioSessionId']?.toString(),
       scTranscoding: json['scTranscoding'] is List ? List<dynamic>.from(json['scTranscoding']) : null,
+      explicit: json['explicit'] == true,
+      censored: json['censored'] == true,
+      unavailable: json['unavailable'] == true,
+      lyricSnippet: json['lyricSnippet']?.toString(),
     );
   }
+}
+
+class ArtistSummary {
+  final String id;
+  final String source;
+  final String name;
+  final String? avatar;
+  final int followers;
+  final bool verified;
+
+  const ArtistSummary({
+    required this.id,
+    required this.source,
+    required this.name,
+    this.avatar,
+    this.followers = 0,
+    this.verified = false,
+  });
+
+  String get key => '${Track.normalizeSource(source)}:${id.isNotEmpty ? id : name.toLowerCase()}';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'source': source,
+        'name': name,
+        if (avatar != null) 'avatar': avatar,
+        'followers': followers,
+        'verified': verified,
+      };
+
+  factory ArtistSummary.fromJson(Map<String, dynamic> j) => ArtistSummary(
+        id: (j['id'] ?? '').toString(),
+        source: Track.normalizeSource((j['source'] ?? 'yandex').toString()),
+        name: (j['name'] ?? 'Исполнитель').toString(),
+        avatar: (j['avatar'] ?? j['cover'])?.toString(),
+        followers: (j['followers'] as num?)?.toInt() ?? 0,
+        verified: j['verified'] == true,
+      );
+}
+
+class AlbumSummary {
+  final String id;
+  final String source;
+  final String title;
+  final String artist;
+  final String? artistId;
+  final String year;
+  final String? cover;
+  final int trackCount;
+
+  const AlbumSummary({
+    required this.id,
+    required this.source,
+    required this.title,
+    required this.artist,
+    this.artistId,
+    this.year = '',
+    this.cover,
+    this.trackCount = 0,
+  });
+}
+
+class PlaylistSummary {
+  final String id;
+  final String source;
+  final String title;
+  final String author;
+  final String? ownerUid;
+  final String? kind;
+  final String? cover;
+  final int trackCount;
+
+  const PlaylistSummary({
+    required this.id,
+    required this.source,
+    required this.title,
+    required this.author,
+    this.ownerUid,
+    this.kind,
+    this.cover,
+    this.trackCount = 0,
+  });
+}
+
+class SearchBundle {
+  final List<Track> tracks;
+  final List<ArtistSummary> artists;
+  final List<AlbumSummary> albums;
+  final List<PlaylistSummary> playlists;
+
+  const SearchBundle({
+    this.tracks = const [],
+    this.artists = const [],
+    this.albums = const [],
+    this.playlists = const [],
+  });
+
+  bool get isEmpty => tracks.isEmpty && artists.isEmpty && albums.isEmpty && playlists.isEmpty;
+}
+
+class ArtistDetail {
+  final String id;
+  final String source;
+  final String name;
+  final String? avatar;
+  final bool verified;
+  final int followers;
+  final int listeners;
+  final List<String> genres;
+  final String description;
+  final List<Track> popular;
+  final List<AlbumSummary> albums;
+  final List<ArtistSummary> related;
+
+  const ArtistDetail({
+    required this.id,
+    required this.source,
+    required this.name,
+    this.avatar,
+    this.verified = false,
+    this.followers = 0,
+    this.listeners = 0,
+    this.genres = const [],
+    this.description = '',
+    this.popular = const [],
+    this.albums = const [],
+    this.related = const [],
+  });
+
+  ArtistSummary toSummary() => ArtistSummary(
+        id: id,
+        source: source,
+        name: name,
+        avatar: avatar,
+        followers: followers,
+        verified: verified,
+      );
 }
 
 class PlaylistModel {
@@ -182,20 +409,27 @@ class LyricsResult {
 class WaveMoodOption {
   final String id;
   final String label;
-  const WaveMoodOption(this.id, this.label);
+  final Color tint;
+  const WaveMoodOption(this.id, this.label, [this.tint = const Color(0xFFFFFFFF)]);
 }
 
 const kWaveMoods = [
-  WaveMoodOption('default', 'Обычная'),
-  WaveMoodOption('calm', 'Спокойная'),
-  WaveMoodOption('happy', 'Радостная'),
-  WaveMoodOption('energetic', 'Хайп'),
-  WaveMoodOption('sad', 'Грустная'),
-  WaveMoodOption('romantic', 'Сон / Романтика'),
+  WaveMoodOption('default', 'Мой вкус', Color(0xFF8B5CF6)),
+  WaveMoodOption('calm', 'Спокойная', Color(0xFF38BDF8)),
+  WaveMoodOption('happy', 'Радостная', Color(0xFFFACC15)),
+  WaveMoodOption('energetic', 'Бодрая', Color(0xFFFB7185)),
+  WaveMoodOption('sad', 'Грустная', Color(0xFF6366F1)),
+  WaveMoodOption('romantic', 'Романтика', Color(0xFFEC4899)),
 ];
 
 const kWaveDiversities = [
   WaveMoodOption('discover', 'Новое'),
-  WaveMoodOption('default', 'Вперемешку'),
+  WaveMoodOption('default', 'Баланс'),
   WaveMoodOption('favorite', 'Знакомое'),
+];
+
+const kWaveLanguages = [
+  WaveMoodOption('any', 'Любой язык'),
+  WaveMoodOption('russian', 'Русские'),
+  WaveMoodOption('not-russian', 'Зарубежные'),
 ];

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'models/track.dart';
 import 'screens/full_player_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/library_screen.dart';
@@ -10,9 +10,14 @@ import 'services/nexory_api.dart';
 import 'services/nexory_player.dart';
 import 'services/nexory_store.dart';
 import 'widgets/floating_dock.dart';
+import 'widgets/track_sheets.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+  ));
   final store = NexoryStore();
   await store.init();
   final api = NexoryApi(store);
@@ -73,7 +78,7 @@ class _NexoryShellState extends State<NexoryShell> {
         transitionDuration: const Duration(milliseconds: 340),
         reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, __, ___) => FullPlayerScreen(
-          onAddToPlaylist: () => _pickPlaylistDialog(context.read<NexoryPlayer>().currentTrack),
+          onAddToPlaylist: () => showPickPlaylistSheet(context, context.read<NexoryPlayer>().currentTrack),
         ),
         transitionsBuilder: (_, anim, __, child) {
           return SlideTransition(
@@ -84,48 +89,6 @@ class _NexoryShellState extends State<NexoryShell> {
           );
         },
       ),
-    );
-  }
-
-  void _pickPlaylistDialog(Track? track) {
-    if (track == null) return;
-    final store = context.read<NexoryStore>();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF141418),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Добавить в плейлист', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
-                if (store.playlists.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Сначала создай плейлист в Медиатеке', style: TextStyle(color: Colors.white60)),
-                  )
-                else
-                  ...store.playlists.map((p) => ListTile(
-                        title: Text(p.name, style: const TextStyle(color: Colors.white)),
-                        subtitle: Text('${p.tracks.length} треков', style: const TextStyle(color: Colors.white54)),
-                        onTap: () {
-                          store.addTrackToPlaylist(p.id, track);
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Добавлено в «${p.name}»')),
-                          );
-                        },
-                      )),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -141,7 +104,7 @@ class _NexoryShellState extends State<NexoryShell> {
             children: [
               HomeScreen(onOpenSearch: () => setState(() => _tab = 2)),
               const LibraryScreen(),
-              SearchScreen(onAddTrackToPlaylist: _pickPlaylistDialog),
+              SearchScreen(onAddTrackToPlaylist: (tr) => showPickPlaylistSheet(context, tr)),
               const SettingsScreen(),
             ],
           ),
@@ -149,7 +112,7 @@ class _NexoryShellState extends State<NexoryShell> {
             currentTab: _tab,
             onTabChanged: (i) => setState(() => _tab = i),
             onOpenFullPlayer: _openFullPlayer,
-            onAddToPlaylist: () => _pickPlaylistDialog(context.read<NexoryPlayer>().currentTrack),
+            onAddToPlaylist: () => showPickPlaylistSheet(context, context.read<NexoryPlayer>().currentTrack),
           ),
         ],
       ),

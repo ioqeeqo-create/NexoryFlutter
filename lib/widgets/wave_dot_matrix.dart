@@ -7,6 +7,8 @@ class WaveDotMatrix extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final Color dotColor;
+  final Color glowColor;
+  final double size;
 
   const WaveDotMatrix({
     super.key,
@@ -14,6 +16,8 @@ class WaveDotMatrix extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     this.dotColor = Colors.white,
+    this.glowColor = const Color(0xFF8B5CF6),
+    this.size = 286,
   });
 
   @override
@@ -74,10 +78,11 @@ class _WaveDotMatrixState extends State<WaveDotMatrix> with SingleTickerProvider
               t: _tAcc,
               isPlaying: widget.isPlaying,
               dotColor: widget.dotColor,
+              glowColor: widget.glowColor,
               ripplePos: _ripplePos,
               rippleStrength: _rippleStrength,
             ),
-            size: const Size(316, 316),
+            size: Size(widget.size, widget.size),
           );
         },
       ),
@@ -89,6 +94,7 @@ class _WaveMatrixPainter extends CustomPainter {
   final double t;
   final bool isPlaying;
   final Color dotColor;
+  final Color glowColor;
   final Offset? ripplePos;
   final double rippleStrength;
 
@@ -96,6 +102,7 @@ class _WaveMatrixPainter extends CustomPainter {
     required this.t,
     required this.isPlaying,
     required this.dotColor,
+    required this.glowColor,
     required this.ripplePos,
     required this.rippleStrength,
   });
@@ -112,10 +119,24 @@ class _WaveMatrixPainter extends CustomPainter {
     final cx = size.width / 2;
     final cy = size.height / 2;
 
+    // Focused ambient mood glow behind the halftone orb (matches Desktop v1.7.5+)
+    final pulse = 0.92 + 0.08 * math.sin(t * 1.1);
+    final glowRadius = side * 0.44 * pulse;
+    final glowPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          glowColor.withValues(alpha: isPlaying ? 0.28 : 0.17),
+          glowColor.withValues(alpha: isPlaying ? 0.10 : 0.05),
+          Colors.transparent,
+        ],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(Rect.fromCircle(center: Offset(cx, cy), radius: glowRadius));
+    canvas.drawCircle(Offset(cx, cy), glowRadius, glowPaint);
+
     final balls = List.generate(3, (i) {
       final a = (i * math.pi * 2) / 3 + t * 0.42;
-      final orbit = 0.3 + 0.12 * math.sin(t * 0.83 + i * 2.1) + 0.07 * math.cos(t * 0.51 - i);
-      final bx = orbit * math.cos(a) + 0.11 * math.sin(t * 0.66 + i * 1.7);
+      final orbit = 0.29 + 0.11 * math.sin(t * 0.83 + i * 2.1) + 0.06 * math.cos(t * 0.51 - i);
+      final bx = orbit * math.cos(a) + 0.10 * math.sin(t * 0.66 + i * 1.7);
       final by = orbit * math.sin(a) + 0.08 * math.cos(t * 0.73 + i * 2);
       final r = 0.34 + 0.05 * math.sin(t * 0.91 + i * 2.4) + (isPlaying ? 0.03 : 0.0);
       final z = 0.5 + 0.5 * math.sin(t * 0.7 + i * 2.1);
@@ -124,6 +145,7 @@ class _WaveMatrixPainter extends CustomPainter {
 
     final rx = ripplePos != null ? (ripplePos!.dx / size.width) * 2 - 1 : 0.0;
     final ry = ripplePos != null ? (ripplePos!.dy / size.height) * 2 - 1 : 0.0;
+    final dotPaint = Paint();
 
     for (int j = -19; j <= 19; j++) {
       for (int i = -19; i <= 19; i++) {
@@ -145,12 +167,13 @@ class _WaveMatrixPainter extends CustomPainter {
         }
         final scale = _smooth(0.16, 0.38, field);
         if (scale < 0.02) continue;
-        final shade = (1.0 - 0.15 * math.pow(depth / field, 2)).clamp(0.82, 1.0);
-        final c = Color.lerp(Colors.black, dotColor, shade) ?? dotColor;
+        final shade = (1.0 - 0.16 * math.pow(depth / field, 2)).clamp(0.80, 1.0);
+        final tinted = Color.lerp(glowColor, dotColor, 0.78) ?? dotColor;
+        dotPaint.color = Color.lerp(Colors.black, tinted, shade) ?? dotColor;
         canvas.drawCircle(
           Offset(i * step + cx, j * step + cy),
-          step * 0.46 * scale,
-          Paint()..color = c,
+          step * 0.45 * scale,
+          dotPaint,
         );
       }
     }

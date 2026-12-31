@@ -61,6 +61,9 @@ class NexoryCover extends StatelessWidget {
   }
 
   Widget _fallback() {
+    final safeW = (width != null && width!.isFinite) ? width! : 64.0;
+    final safeH = (height != null && height!.isFinite) ? height! : safeW;
+    final iconSize = (safeW < safeH ? safeW : safeH) * 0.48;
     return Container(
       width: width,
       height: height,
@@ -68,8 +71,8 @@ class NexoryCover extends StatelessWidget {
       alignment: Alignment.center,
       child: Image.asset(
         'assets/images/nexory-icon.png',
-        width: (width ?? 64) * 0.48,
-        height: (height ?? 64) * 0.48,
+        width: iconSize,
+        height: iconSize,
       ),
     );
   }
