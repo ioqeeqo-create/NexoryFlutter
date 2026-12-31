@@ -8,6 +8,7 @@ import '../screens/artist_screen.dart';
 import '../services/nexory_api.dart';
 import '../services/nexory_player.dart';
 import '../services/nexory_store.dart';
+import 'dotify_icons.dart';
 import 'nexory_cover.dart';
 import 'solar_icon.dart';
 
@@ -105,146 +106,240 @@ void showPickPlaylistSheet(BuildContext context, Track? track) {
 
 void showTrackContextMenu(BuildContext context, Track track) {
   HapticFeedback.mediumImpact();
-  final store = context.read<NexoryStore>();
   final player = context.read<NexoryPlayer>();
-  final liked = store.isLiked(track);
+  final artistFirst = track.artist.split(',').first.trim();
 
   showModalBottomSheet(
     context: context,
-    backgroundColor: const Color(0xFF131418),
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
     builder: (ctx) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(99)),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  NexoryCover(url: track.cover, width: 48, height: 48, borderRadius: BorderRadius.circular(12)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      return Consumer<NexoryStore>(
+        builder: (_, st, __) {
+          final liked = st.isLiked(track);
+          return Container(
+            decoration: const BoxDecoration(
+              color: Color(0xFF111114),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              children: [
+                if ((track.cover ?? '').isNotEmpty)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: 150,
+                    child: Stack(
+                      fit: StackFit.expand,
                       children: [
-                        Text(
-                          track.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w700),
+                        ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                          child: Opacity(
+                            opacity: 0.45,
+                            child: NexoryCover(url: track.cover, fit: BoxFit.cover),
+                          ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          track.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white60, fontSize: 13),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0x22111114), Color(0xFF111114)],
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: track.sourceColor.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      track.sourceBadge,
-                      style: TextStyle(color: track.sourceColor, fontSize: 11, fontWeight: FontWeight.w700),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 38,
+                            height: 4,
+                            decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(99)),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    track.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    track.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 14),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: track.sourceColor.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                track.sourceBadge,
+                                style: TextStyle(color: track.sourceColor, fontSize: 11, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        // 3 equal Dotify pill action buttons (♡ | + | ⏭) — matches vid_a 00:15!
+                        Row(
+                          children: [
+                            _sheetPillBtn(
+                              icon: liked ? DotifyIcons.heartBold : DotifyIcons.heart,
+                              color: liked ? const Color(0xFFFF4D6D) : Colors.white,
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                st.toggleLike(track);
+                              },
+                            ),
+                            const SizedBox(width: 10),
+                            _sheetPillBtn(
+                              icon: DotifyIcons.add,
+                              color: Colors.white,
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                showPickPlaylistSheet(context, track);
+                              },
+                            ),
+                            const SizedBox(width: 10),
+                            _sheetPillBtn(
+                              icon: DotifyIcons.queueList,
+                              color: Colors.white,
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                player.playNext(track);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Добавлено следующим в очередь')),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _menuTile(DotifyIcons.waveform, 'Вкус по треку', () {
+                          Navigator.pop(ctx);
+                          player.startWaveByTrack(track);
+                        }),
+                        _menuTile(
+                          DotifyIcons.musicNote,
+                          'Перейти к артисту',
+                          () {
+                            Navigator.pop(ctx);
+                            openArtistPage(
+                              context,
+                              id: track.artistId ?? '',
+                              name: artistFirst,
+                              source: track.source,
+                              avatar: track.cover,
+                            );
+                          },
+                          trailing: artistFirst,
+                        ),
+                        _menuTile(DotifyIcons.playlistAdd, 'Добавить в очередь', () {
+                          Navigator.pop(ctx);
+                          player.addToQueue([track]);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Добавлено в очередь')),
+                          );
+                        }),
+                        _menuTile(
+                          DotifyIcons.verifiedBold,
+                          'Найти без цензуры (SC / VK / DZ)',
+                          () async {
+                            Navigator.pop(ctx);
+                            final messenger = ScaffoldMessenger.of(context);
+                            messenger.showSnackBar(const SnackBar(content: Text('Ищем оригинал без цензуры...')));
+                            try {
+                              final src = await player.findAndPlayUncensored(track);
+                              messenger.showSnackBar(SnackBar(content: Text('Включён оригинал без цензуры ($src)')));
+                            } catch (e) {
+                              messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                            }
+                          },
+                          color: const Color(0xFFFB7185),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const Divider(color: Colors.white10, height: 1),
-              _menuTile(Icons.queue_play_next_rounded, 'Слушать следующим', () {
-                Navigator.pop(ctx);
-                player.playNext(track);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Добавлено следующим в очередь')));
-              }),
-              _menuTile(Icons.playlist_add_rounded, 'Добавить в очередь', () {
-                Navigator.pop(ctx);
-                player.addToQueue([track]);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Добавлено в очередь')));
-              }),
-              _menuTile(Icons.auto_awesome_rounded, 'Волна по треку (похожие)', () {
-                Navigator.pop(ctx);
-                player.startWaveByTrack(track);
-              }),
-              _menuTile(Icons.person_outline_rounded, 'Перейти к исполнителю', () {
-                Navigator.pop(ctx);
-                openArtistPage(
-                  context,
-                  id: track.artistId ?? '',
-                  name: track.artist.split(',').first.trim(),
-                  source: track.source,
-                  avatar: track.cover,
-                );
-              }),
-              _menuTile(
-                Icons.explicit_rounded,
-                'Найти без цензуры (SC / VK / DZ)',
-                () async {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Ищем оригинал без цензуры...')),
-                  );
-                  try {
-                    final src = await player.findAndPlayUncensored(track);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Включён оригинал без цензуры ($src)')),
-                      );
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-                      );
-                    }
-                  }
-                },
-                color: const Color(0xFFFB7185),
-              ),
-              _menuTile(Icons.add_circle_outline_rounded, 'Добавить в плейлист', () {
-                Navigator.pop(ctx);
-                showPickPlaylistSheet(context, track);
-              }),
-              _menuTile(
-                liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                liked ? 'Убрать из любимых' : 'В любимые',
-                () {
-                  Navigator.pop(ctx);
-                  store.toggleLike(track);
-                },
-                color: liked ? const Color(0xFFFF4D6D) : Colors.white,
-              ),
-            ],
-          ),
-        ),
+                ),
+              ],
+            ),
+          );
+        },
       );
     },
   );
 }
 
-Widget _menuTile(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white}) {
-  return ListTile(
-    dense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-    leading: Icon(icon, color: color, size: 22),
-    title: Text(label, style: TextStyle(color: color, fontSize: 14.5, fontWeight: FontWeight.w500)),
+Widget _sheetPillBtn({required IconData icon, required Color color, required VoidCallback onTap}) {
+  return Expanded(
+    child: GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Center(child: Icon(icon, color: color, size: 22)),
+      ),
+    ),
+  );
+}
+
+Widget _menuTile(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white, String? trailing}) {
+  return InkWell(
+    borderRadius: BorderRadius.circular(12),
     onTap: () {
       HapticFeedback.selectionClick();
       onTap();
     },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 21),
+          const SizedBox(width: 14),
+          Expanded(child: Text(label, style: TextStyle(color: color, fontSize: 15, fontWeight: FontWeight.w500))),
+          if (trailing != null)
+            Flexible(
+              child: Text(
+                trailing,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13.5),
+              ),
+            ),
+        ],
+      ),
+    ),
   );
 }
 

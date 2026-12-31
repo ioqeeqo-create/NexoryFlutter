@@ -82,59 +82,74 @@ class _FloatingDockState extends State<FloatingDock> {
       left: 0,
       right: 0,
       bottom: 0,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (track != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _buildMiniPlayer(context, store, player, track, fg, muted, blurSigma, isLight),
-            ),
-          if (isFloatingTab)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                isCompactTab ? 48 : 16,
-                0,
-                isCompactTab ? 48 : 16,
-                bottomPad > 0 ? bottomPad + 4 : 14,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0.0, 0.45, 1.0],
+            colors: [
+              store.bgColor.withValues(alpha: 0.0),
+              store.bgColor.withValues(alpha: 0.72),
+              store.bgColor.withValues(alpha: 0.96),
+            ],
+          ),
+        ),
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (track != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _buildMiniPlayer(context, store, player, track, fg, muted, blurSigma, isLight),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
+            if (isFloatingTab)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  isCompactTab ? 48 : 16,
+                  0,
+                  isCompactTab ? 48 : 16,
+                  bottomPad > 0 ? bottomPad + 4 : 14,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                    child: Container(
+                      height: isCompactTab ? 52 : 58,
+                      decoration: BoxDecoration(
+                        color: barBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: borderCol),
+                      ),
+                      child: _buildTabRow(fg, muted, isCompactTab ? 22 : 24),
+                    ),
+                  ),
+                ),
+              )
+            else
+              ClipRRect(
+                borderRadius: isRoundedTab
+                    ? const BorderRadius.vertical(top: Radius.circular(22))
+                    : BorderRadius.zero,
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
                   child: Container(
-                    height: isCompactTab ? 52 : 58,
+                    padding: EdgeInsets.only(bottom: bottomPad > 0 ? bottomPad : 8),
                     decoration: BoxDecoration(
                       color: barBg,
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: borderCol),
+                      border: Border(top: BorderSide(color: borderCol, width: 0.6)),
                     ),
-                    child: _buildTabRow(fg, muted, isCompactTab ? 22 : 24),
+                    child: SizedBox(
+                      height: 54,
+                      child: _buildTabRow(fg, muted, 24),
+                    ),
                   ),
                 ),
               ),
-            )
-          else
-            ClipRRect(
-              borderRadius: isRoundedTab
-                  ? const BorderRadius.vertical(top: Radius.circular(22))
-                  : BorderRadius.zero,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                child: Container(
-                  padding: EdgeInsets.only(bottom: bottomPad > 0 ? bottomPad : 8),
-                  decoration: BoxDecoration(
-                    color: barBg,
-                    border: Border(top: BorderSide(color: borderCol, width: 0.6)),
-                  ),
-                  child: SizedBox(
-                    height: 54,
-                    child: _buildTabRow(fg, muted, 24),
-                  ),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

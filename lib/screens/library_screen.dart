@@ -759,14 +759,7 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                       const SizedBox(width: 8),
                       _glassCircleBtn(
                         icon: DotifyIcons.moreDotsBold,
-                        onTap: () {
-                          if (tracks.isNotEmpty) {
-                            player.addToQueue(tracks);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Треки добавлены в очередь'), duration: Duration(seconds: 2)),
-                            );
-                          }
-                        },
+                        onTap: () => _openPlaylistActionSheet(context, store, player, tracks, heroCover),
                       ),
                     ],
                   ),
@@ -937,6 +930,177 @@ class _DotifyPlaylistDetailPageState extends State<_DotifyPlaylistDetailPage> {
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _openPlaylistActionSheet(
+    BuildContext context,
+    NexoryStore store,
+    NexoryPlayer player,
+    List<Track> tracks,
+    String heroCover,
+  ) {
+    HapticFeedback.mediumImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF111114),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            if (heroCover.isNotEmpty)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 140,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Opacity(opacity: 0.45, child: NexoryCover(url: heroCover, fit: BoxFit.cover)),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x22111114), Color(0xFF111114)],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(99))),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(widget.playlist.name, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text('${tracks.length} треков', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13.5)),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              if (tracks.isNotEmpty) player.playQueue(tracks, contextLabel: widget.playlist.name);
+                            },
+                            child: Container(
+                              height: 46,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+                              child: const Center(child: Icon(DotifyIcons.playBold, color: Colors.white, size: 20)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              if (tracks.isNotEmpty) {
+                                player.playQueue(List<Track>.from(tracks)..shuffle(), contextLabel: widget.playlist.name);
+                              }
+                            },
+                            child: Container(
+                              height: 46,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+                              child: const Center(child: Icon(DotifyIcons.shuffle, color: Colors.white, size: 20)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              if (tracks.isNotEmpty) {
+                                player.addToQueue(tracks);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Добавлено в очередь')),
+                                );
+                              }
+                            },
+                            child: Container(
+                              height: 46,
+                              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(14)),
+                              child: const Center(child: Icon(DotifyIcons.playlistAdd, color: Colors.white, size: 20)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (!widget.isLikes)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        leading: const Icon(DotifyIcons.edit, color: Colors.white, size: 20),
+                        title: const Text('Переименовать', style: TextStyle(color: Colors.white, fontSize: 15)),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          final c = TextEditingController(text: widget.playlist.name);
+                          showDialog(
+                            context: context,
+                            builder: (dctx) => AlertDialog(
+                              backgroundColor: const Color(0xFF141418),
+                              title: const Text('Переименовать', style: TextStyle(color: Colors.white)),
+                              content: TextField(controller: c, style: const TextStyle(color: Colors.white)),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('Отмена')),
+                                TextButton(
+                                  onPressed: () {
+                                    store.renamePlaylist(widget.playlist.id, c.text);
+                                    Navigator.pop(dctx);
+                                  },
+                                  child: const Text('Сохранить', style: TextStyle(color: Colors.white)),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      leading: const Icon(DotifyIcons.waveform, color: Colors.white, size: 20),
+                      title: const Text('Вкус по плейлисту', style: TextStyle(color: Colors.white, fontSize: 15)),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (tracks.isNotEmpty) player.startWaveByTrack(tracks.first);
+                      },
+                    ),
+                    if (!widget.isLikes)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        leading: const Icon(DotifyIcons.trash, color: Color(0xFFF87171), size: 20),
+                        title: const Text('Удалить плейлист', style: TextStyle(color: Color(0xFFF87171), fontSize: 15)),
+                        onTap: () {
+                          store.deletePlaylist(widget.playlist.id);
+                          Navigator.pop(ctx);
+                          Navigator.of(context).pop();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

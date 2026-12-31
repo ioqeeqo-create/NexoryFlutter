@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Authentic Dotify Mobile organic morphing dot-matrix metaball orb (frames 00:05–00:13).
-/// Pure crisp monochrome halftone dots on clean background — zero muddy spotlight circles.
+/// Authentic Dotify Mobile organic 2-lobe / 3-lobe morphing dot-matrix metaball orb
+/// (exact wide butterfly/heart spread & crisp dot sizing matching vid_a 00:00).
 class WaveDotMatrix extends StatefulWidget {
   final bool isPlaying;
   final VoidCallback onTap;
@@ -19,7 +19,7 @@ class WaveDotMatrix extends StatefulWidget {
     required this.onLongPress,
     this.dotColor = Colors.white,
     this.glowColor = Colors.white,
-    this.size = 300,
+    this.size = 316,
   });
 
   @override
@@ -45,7 +45,7 @@ class _WaveDotMatrixState extends State<WaveDotMatrix> with SingleTickerProvider
     final now = DateTime.now();
     final dt = (now.difference(_lastTick).inMicroseconds / 1000000.0).clamp(0.0, 0.05);
     _lastTick = now;
-    _tAcc += dt * (widget.isPlaying ? 1.55 : 0.72);
+    _tAcc += dt * (widget.isPlaying ? 1.45 : 0.68);
     _rippleStrength *= 0.90;
     if (_rippleStrength < 0.01) _rippleStrength = 0;
   }
@@ -114,24 +114,23 @@ class _DotifyMetaballPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final side = math.min(size.width, size.height);
-    const cols = 38;
+    const cols = 42;
     final step = side / cols;
     final ox = (size.width - side) / 2;
     final oy = (size.height - side) / 2;
     final half = side / 2;
 
-    // 4 organic metaballs drifting smoothly so the silhouette constantly morphs
-    // between 2-lobe bean, heart-like blob, and split-lobe shape just like Dotify Mobile!
-    final b1x = math.cos(t * 0.52) * 0.34;
-    final b1y = math.sin(t * 0.41) * 0.30 - 0.08;
-    final b2x = math.cos(t * 0.37 + 2.2) * 0.38;
-    final b2y = math.sin(t * 0.49 + 1.1) * 0.32 + 0.06;
-    final b3x = math.cos(t * 0.63 + 4.3) * 0.30;
-    final b3y = math.sin(t * 0.33 + 3.4) * 0.36;
-    final b4x = math.sin(t * 0.29 + 0.7) * 0.24;
-    final b4y = math.cos(t * 0.44 + 2.6) * 0.26;
+    // Wider organic spread so the silhouette creates Dotify's iconic sculpted 2-3 lobe shape
+    final b1x = -0.30 + math.cos(t * 0.48) * 0.24;
+    final b1y = 0.04 + math.sin(t * 0.39) * 0.26;
+    final b2x = 0.32 + math.cos(t * 0.35 + 1.8) * 0.22;
+    final b2y = -0.18 + math.sin(t * 0.44 + 0.9) * 0.28;
+    final b3x = 0.06 + math.cos(t * 0.57 + 3.9) * 0.28;
+    final b3y = 0.28 + math.sin(t * 0.33 + 2.7) * 0.22;
+    final b4x = math.sin(t * 0.27 + 0.6) * 0.22;
+    final b4y = -0.06 + math.cos(t * 0.42 + 2.1) * 0.22;
 
-    final pulse = isPlaying ? (1.0 + 0.06 * math.sin(t * 3.1)) : 1.0;
+    final pulse = isPlaying ? (1.0 + 0.055 * math.sin(t * 3.0)) : 1.0;
     final paint = Paint()..style = PaintingStyle.fill;
 
     for (int gy = 0; gy < cols; gy++) {
@@ -141,31 +140,29 @@ class _DotifyMetaballPainter extends CustomPainter {
         final px = ox + (gx + 0.5) * step;
         final nx = (px - (ox + half)) / half;
 
-        // Soft circular boundary so dots never clip hard against the square box
         final radial2 = nx * nx + ny * ny;
-        if (radial2 > 0.98) continue;
+        if (radial2 > 0.99) continue;
 
-        final d1 = (nx - b1x) * (nx - b1x) + (ny - b1y) * (ny - b1y) + 0.015;
-        final d2 = (nx - b2x) * (nx - b2x) + (ny - b2y) * (ny - b2y) + 0.015;
-        final d3 = (nx - b3x) * (nx - b3x) + (ny - b3y) * (ny - b3y) + 0.018;
-        final d4 = (nx - b4x) * (nx - b4x) + (ny - b4y) * (ny - b4y) + 0.020;
+        final d1 = (nx - b1x) * (nx - b1x) + (ny - b1y) * (ny - b1y) + 0.018;
+        final d2 = (nx - b2x) * (nx - b2x) + (ny - b2y) * (ny - b2y) + 0.018;
+        final d3 = (nx - b3x) * (nx - b3x) + (ny - b3y) * (ny - b3y) + 0.020;
+        final d4 = (nx - b4x) * (nx - b4x) + (ny - b4y) * (ny - b4y) + 0.022;
 
-        var field = (0.088 / d1 + 0.082 / d2 + 0.064 / d3 + 0.052 / d4) * pulse;
-        field *= _smooth(0.98, 0.72, radial2);
+        var field = (0.102 / d1 + 0.098 / d2 + 0.072 / d3 + 0.058 / d4) * pulse;
+        field *= _smooth(0.99, 0.74, radial2);
 
         if (ripplePos != null && rippleStrength > 0.01) {
           final rdx = (px - ripplePos!.dx) / half;
           final rdy = (py - ripplePos!.dy) / half;
           final rd = math.sqrt(rdx * rdx + rdy * rdy);
-          field += rippleStrength * 0.42 * math.exp(-((rd - (1.0 - rippleStrength) * 0.9) * 5.0).abs());
+          field += rippleStrength * 0.44 * math.exp(-((rd - (1.0 - rippleStrength) * 0.9) * 5.0).abs());
         }
 
-        // Map field to crisp dot radius (0 -> step*0.43)
-        final strength = _smooth(0.68, 1.85, field);
-        if (strength <= 0.04) continue;
+        final strength = _smooth(0.66, 1.72, field);
+        if (strength <= 0.03) continue;
 
-        final r = step * (0.11 + 0.33 * strength);
-        final alpha = (0.28 + 0.72 * strength).clamp(0.0, 1.0);
+        final r = step * (0.09 + 0.34 * strength);
+        final alpha = (0.24 + 0.76 * strength).clamp(0.0, 1.0);
         paint.color = dotColor.withValues(alpha: alpha);
         canvas.drawCircle(Offset(px, py), r, paint);
       }

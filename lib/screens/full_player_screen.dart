@@ -40,10 +40,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
   bool _isDragging = false;
   double _coverSwipeX = 0;
 
-  String _lastTrackKey = '';
-  bool _showUpNextPill = false;
-  Timer? _upNextTimer;
-
   int _tapCount = 0;
   Timer? _tapTimer;
 
@@ -56,7 +52,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
 
   @override
   void dispose() {
-    _upNextTimer?.cancel();
     _tapTimer?.cancel();
     _lyricsScroll.dispose();
     _vinylCtrl.dispose();
@@ -68,21 +63,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
     final m = d.inMinutes;
     final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$m:$s';
-  }
-
-  void _triggerUpNextPill(String trackKey) {
-    if (trackKey == _lastTrackKey) return;
-    _lastTrackKey = trackKey;
-    _upNextTimer?.cancel();
-    if (mounted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() => _showUpNextPill = true);
-        _upNextTimer = Timer(const Duration(seconds: 4), () {
-          if (mounted) setState(() => _showUpNextPill = false);
-        });
-      });
-    }
   }
 
   void _handleCoverTap(NexoryStore store, NexoryPlayer player, Track track) {
@@ -319,6 +299,19 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                       ),
                     ),
                     const SizedBox(height: 16),
+                    // Пространство (Обычный / 8D / 16D) + Реверб (matches vid_a 00:12!)
+                    const Text('Пространство', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _speedPill('Обычный', store.eqPreset != '8d' && store.eqPreset != '16d', null, () => store.update(() => store.eqPreset = 'neutral')),
+                        const SizedBox(width: 8),
+                        _speedPill('8D', store.eqPreset == '8d', null, () => store.update(() => store.eqPreset = '8d')),
+                        const SizedBox(width: 8),
+                        _speedPill('16D', store.eqPreset == '16d', null, () => store.update(() => store.eqPreset = '16d')),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                     // Quick Sleep Timer & Uncensored Mode row
                     Row(
                       children: [
@@ -520,7 +513,6 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
       );
     }
 
-    _triggerUpNextPill(track.key);
     final liked = store.isLiked(track);
     final size = MediaQuery.of(context).size;
     final topPad = MediaQuery.of(context).padding.top;
@@ -760,21 +752,35 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                                         style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 11.5),
                                       )
                                     : AnimatedOpacity(
-                                        opacity: (_showUpNextPill && player.nextTrack != null) ? 1.0 : 0.0,
+                                        opacity: player.nextTrack != null ? 1.0 : 0.0,
                                         duration: const Duration(milliseconds: 280),
                                         child: player.nextTrack == null
                                             ? const SizedBox.shrink()
                                             : Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                                padding: const EdgeInsets.fromLTRB(4, 3, 10, 3),
                                                 decoration: BoxDecoration(
                                                   color: Colors.white.withValues(alpha: 0.13),
                                                   borderRadius: BorderRadius.circular(999),
                                                 ),
-                                                child: Text(
-                                                  'Далее: ${player.nextTrack!.title}',
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w500),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    NexoryCover(
+                                                      url: player.nextTrack!.cover,
+                                                      width: 17,
+                                                      height: 17,
+                                                      borderRadius: BorderRadius.circular(999),
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Flexible(
+                                                      child: Text(
+                                                        'Далее: ${player.nextTrack!.title}',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w500),
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                       ),
@@ -962,8 +968,15 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(DotifyIcons.musicNotes, color: Colors.white, size: 15),
+                              const Icon(DotifyIcons.waveform, color: Colors.white70, size: 14),
                               const SizedBox(width: 6),
+                              NexoryCover(
+                                url: track.cover,
+                                width: 20,
+                                height: 20,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              const SizedBox(width: 7),
                               Flexible(
                                 child: Text(
                                   player.queueContext,
@@ -1271,7 +1284,47 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
               final dist = (i - activeIdx).abs();
               final isActive = i == activeIdx;
               final blurSigma = isActive ? 0.0 : (dist * 1.45).clamp(0.8, 5.0);
-              final opacity = isActive ? 1.0 : (0.50 - dist * 0.08).clamp(0.18, 0.50);
+              final opacity = isActive ? 1.0 : (0.46 - dist * 0.07).clamp(0.16, 0.46);
+              final fontFam = context.read<NexoryStore>().fontFamily;
+
+              Widget lineWidget;
+              if (isActive) {
+                final nextSec = (i + 1 < lyr.synced.length)
+                    ? lyr.synced[i + 1].timeSec
+                    : (player.duration.inMilliseconds / 1000.0).clamp(line.timeSec + 3.0, line.timeSec + 8.0);
+                final spanDur = (nextSec - line.timeSec).clamp(0.6, 12.0);
+                final lineProgress = ((posSec - line.timeSec) / spanDur).clamp(0.0, 1.0);
+                final words = line.text.split(' ');
+                final litWords = (lineProgress * words.length + 0.6).floor().clamp(1, words.length);
+                lineWidget = Text.rich(
+                  TextSpan(
+                    children: [
+                      for (int w = 0; w < words.length; w++)
+                        TextSpan(
+                          text: w == words.length - 1 ? words[w] : '${words[w]} ',
+                          style: TextStyle(
+                            fontFamily: fontFam,
+                            color: Colors.white.withValues(alpha: w < litWords ? 1.0 : 0.42),
+                            fontSize: 23.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              } else {
+                lineWidget = Text(
+                  line.text,
+                  style: TextStyle(
+                    fontFamily: fontFam,
+                    color: Colors.white.withValues(alpha: opacity),
+                    fontSize: 21.0,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
+                  ),
+                );
+              }
 
               return GestureDetector(
                 onTap: () {
@@ -1280,20 +1333,12 @@ class _FullPlayerScreenState extends State<FullPlayerScreen> with TickerProvider
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 220),
-                      style: TextStyle(
-                        fontFamily: context.read<NexoryStore>().fontFamily,
-                        color: Colors.white.withValues(alpha: opacity),
-                        fontSize: isActive ? 23.5 : 21.0,
-                        fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                        height: 1.25,
-                      ),
-                      child: Text(line.text),
-                    ),
-                  ),
+                  child: isActive
+                      ? lineWidget
+                      : ImageFiltered(
+                          imageFilter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+                          child: lineWidget,
+                        ),
                 ),
               );
             },

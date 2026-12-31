@@ -779,11 +779,13 @@ class _AppearanceSettingsPage extends StatelessWidget {
                   const SizedBox(height: 5),
                   Text(
                     t.name,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: active ? fg : muted,
-                      fontSize: 11.5,
+                      fontSize: 10.8,
+                      height: 1.15,
                       fontWeight: active ? FontWeight.w700 : FontWeight.w400,
                     ),
                   ),
@@ -1185,7 +1187,7 @@ class _PlayerSettingsPage extends StatelessWidget {
             muted: muted,
             onTap: () => _showSimplePicker(
               context,
-              items: const [('center', 'По центру'), ('left', 'Слева')],
+              items: const [('left', 'Слева'), ('center', 'По центру')],
               current: store.fpTitleAlign,
               onPick: (v) => store.update(() => store.fpTitleAlign = v),
             ),
@@ -1202,6 +1204,22 @@ class _PlayerSettingsPage extends StatelessWidget {
               items: seekbars,
               current: store.seekbarStyle,
               onPick: (v) => store.update(() => store.seekbarStyle = v),
+            ),
+          ),
+          _navRow(
+            icon: Icon(DotifyIcons.playBold, size: 18, color: fg),
+            title: 'Кнопка воспроизведения',
+            subtitle: 'Форма кнопки воспроизведения',
+            trailingText: store.fpPlayBtnShape == 'circle'
+                ? 'Круг'
+                : (store.fpPlayBtnShape == 'minimal' ? 'Чистый' : 'Пилюля'),
+            fg: fg,
+            muted: muted,
+            onTap: () => _showSimplePicker(
+              context,
+              items: const [('pill', 'Пилюля'), ('circle', 'Круг'), ('minimal', 'Чистый')],
+              current: store.fpPlayBtnShape,
+              onPick: (v) => store.update(() => store.fpPlayBtnShape = v),
             ),
           ),
         ], fg),
@@ -1365,15 +1383,61 @@ class _MiniPlayerSettingsPage extends StatelessWidget {
           card,
           styles.map((s) {
             final active = store.miniPlayerStyle == s.$1;
+            final isCap = s.$1 == 'capsule';
+            final isMin = s.$1 == 'minimal';
+            final isDeck = s.$1 == 'deck';
             return InkWell(
               onTap: () {
                 HapticFeedback.selectionClick();
-                store.update(() => store.miniPlayerStyle = s.$1);
+                store.update(() {
+                  store.miniPlayerStyle = s.$1;
+                  if (s.$1 == 'capsule') {
+                    store.miniBgStyle = 'cover';
+                    store.miniCoverShape = 'circle';
+                    store.miniCornerRadius = 'pill';
+                    store.miniProgressStyle = 'fill';
+                  } else if (s.$1 == 'standard') {
+                    store.miniBgStyle = 'standard';
+                    store.miniCoverShape = 'rounded';
+                    store.miniCornerRadius = 'rounded';
+                    store.miniProgressStyle = 'bottom_line';
+                  }
+                });
               },
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                 child: Row(
                   children: [
+                    Container(
+                      width: 58,
+                      height: 26,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: fg.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(isCap ? 99 : 8),
+                        border: isDeck ? Border(top: BorderSide(color: fg.withValues(alpha: 0.25), width: 2)) : null,
+                      ),
+                      child: Row(
+                        children: [
+                          if (!isMin)
+                            Container(
+                              width: 13,
+                              height: 13,
+                              decoration: BoxDecoration(
+                                color: fg.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(isCap ? 99 : 3),
+                              ),
+                            ),
+                          const Spacer(),
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(color: fg.withValues(alpha: 0.65), shape: BoxShape.circle),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(child: Text(s.$2, style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w500))),
                     if (active) Icon(DotifyIcons.check, color: fg, size: 19),
                   ],

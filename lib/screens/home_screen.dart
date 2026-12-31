@@ -301,20 +301,20 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Giant pure-white organic dot-matrix orb (frames 00:05–00:13)
+            // Giant pure-white organic dot-matrix orb (vid_a 00:00)
             Center(
               child: WaveDotMatrix(
                 isPlaying: player.isPlaying && player.isWaveMode,
                 dotColor: fg,
-                size: 278,
+                size: 306,
                 onTap: () => player.startMyWave(),
                 onLongPress: _openWaveSheet,
               ),
             ),
 
-            // Wave Headline + "Мой вкус" on left, Big 54x54 White Circular Play Button on right
+            // Wave Headline + "Мой вкус" on left, ♡ (Play/Pause) 💔 on right (exact match to vid_a 00:00!)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -327,25 +327,35 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Text(
                             _waveHeadline(store.waveMood),
-                            style: store.waveTitleStyle(27, height: 1.08),
+                            style: store.waveTitleStyle(29, height: 1.05),
                           ),
                           const SizedBox(height: 6),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                store.waveMood == 'default' ? 'Мой вкус' : 'Мой вкус · ${mood.label}',
-                                style: TextStyle(color: muted, fontSize: 13.5, fontWeight: FontWeight.w500),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(DotifyIcons.chevronRight, size: 15, color: muted),
-                            ],
+                          Text(
+                            store.waveMood == 'default' ? 'Мой вкус' : 'Мой вкус · ${mood.label}',
+                            style: TextStyle(color: muted, fontSize: 14, fontWeight: FontWeight.w500),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
+                  if (player.currentTrack != null) ...[
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        store.toggleLike(player.currentTrack!);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        child: Icon(
+                          store.isLiked(player.currentTrack) ? DotifyIcons.heartBold : DotifyIcons.heart,
+                          size: 20,
+                          color: store.isLiked(player.currentTrack) ? const Color(0xFFFF4D6D) : muted,
+                        ),
+                      ),
+                    ),
+                  ],
                   GestureDetector(
                     onTap: () {
                       HapticFeedback.mediumImpact();
@@ -356,8 +366,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                     },
                     child: Container(
-                      width: 54,
-                      height: 54,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         color: fg,
                         shape: BoxShape.circle,
@@ -380,14 +390,31 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   ),
+                  if (player.currentTrack != null) ...[
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        player.next();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                        child: Icon(
+                          DotifyIcons.closeCircle,
+                          size: 20,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
 
-            // Halftone Mix Cards Row ("Для вас", "Открытия", "Вкус по треку") — frames 00:05, 00:06, 00:11
+            // Halftone LED Dot-Matrix Mix Cards Row ("Для вас", "Открытия", "Вкус по треку") — vid_a 00:00-00:01
             const SizedBox(height: 20),
             SizedBox(
-              height: 224,
+              height: 204,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -661,6 +688,89 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+
+            // "Чарты / Треки" ranked list (exact match to vid_a 00:02–00:04!)
+            if (_charts.isNotEmpty) ...[
+              const SizedBox(height: 26),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Чарты', style: store.headingStyle(21)),
+                    const SizedBox(height: 2),
+                    Text('Треки', style: TextStyle(color: muted, fontSize: 13)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  children: List.generate(_charts.take(10).length, (i) {
+                    final tr = _charts[i];
+                    final rank = tr.chartRank ?? (i + 1);
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        player.playQueue(_charts, startIndex: i, contextLabel: 'Чарты');
+                      },
+                      onLongPress: () => showTrackContextMenu(context, tr),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 28,
+                              child: Text(
+                                '$rank',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: fg, fontSize: 15, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            NexoryCover(
+                              url: tr.cover,
+                              width: 46,
+                              height: 46,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    tr.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: fg, fontSize: 14.5, fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    tr.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: muted, fontSize: 12.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => showTrackContextMenu(context, tr),
+                              icon: Icon(DotifyIcons.moreDotsBold, size: 16, color: muted),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -681,32 +791,33 @@ class _HomeScreenState extends State<HomeScreen> {
     return GestureDetector(
       onTap: onTap,
       child: SizedBox(
-        width: layered ? 196 : 158,
+        width: layered ? 212 : 192,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 158,
-              width: layered ? 196 : 158,
+              height: 138,
+              width: layered ? 212 : 192,
               child: Stack(
                 children: [
                   if (layered && secondaryCover.isNotEmpty)
                     Positioned(
                       right: 0,
-                      top: 10,
-                      bottom: 10,
-                      width: 124,
+                      top: 8,
+                      bottom: 8,
+                      width: 118,
                       child: Opacity(
                         opacity: 0.42,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(16),
-                          child: NexoryCover(url: secondaryCover, width: 124, height: 138),
+                          child: NexoryCover(url: secondaryCover, width: 118, height: 122),
                         ),
                       ),
                     ),
                   HalftoneCover(
                     url: primaryCover,
-                    size: 158,
+                    width: 192,
+                    height: 138,
                     radius: 16,
                     halftone: true,
                   ),
